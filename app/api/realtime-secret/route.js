@@ -1,5 +1,7 @@
+import { rateLimit, tooMany } from "../../../lib/rate-limit";
 // Mints a one-session Sign-Speak client secret. The secret key never reaches the browser.
-export async function POST() {
+export async function POST(req) {
+  if (!rateLimit(req, { limit: 10, windowMs: 3600_000 })) return tooMany();
   const key = process.env.SIGN_SPEAK_API_KEY;
   if (!key) return Response.json({ error: "SIGN_SPEAK_API_KEY not set" }, { status: 500 });
   const res = await fetch("https://api.sign-speak.com/v1/realtime/client_secrets", {
