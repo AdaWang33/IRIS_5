@@ -10,7 +10,8 @@ import { SignSession, cameraErrorMessage, closeCamera, openCamera, type CallStat
 import { WakeDetector, preloadWake } from "@/lib/client/wake";
 import { useTimers } from "@/lib/client/useTimers";
 import Home from "./Home";
-import Cooking from "./Cooking";
+import Cooking, { type WakeStatus } from "./Cooking";
+import AvatarPicker, { AVATAR_KEY } from "./AvatarPicker";
 import { Feedback, Finished, Inspire, Permission, RecipePage, Results, resultTitle } from "./screens";
 
 const RECIPES = recipesJson as Recipe[];
@@ -30,7 +31,9 @@ export default function SignChefApp() {
   const [queuePosition, setQueuePosition] = useState<number | null>(null);
   const [avatar, setAvatar] = useState<MediaStream | null>(null);
   const [replay, setReplay] = useState(0);
+  const [wakeStatus, setWakeStatus] = useState<WakeStatus>({ state: "off", hand: false, palm: false });
   const [history, setHistory] = useState<History>([]);
+  const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
   const { timers, now, add, pauseLatest, resumeLatest, cancelLatest, remove, dismissDone } = useTimers();
 
   const camRef = useRef<MediaStream | null>(null);
@@ -53,15 +56,20 @@ export default function SignChefApp() {
   const callStatusRef = useRef<CallStatus>("connecting");
   const onWakeRef = useRef<() => void>(() => {});
   const finishRef = useRef<() => void>(() => {});
+  const avatarRef = useRef<string | null>(null);
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+  useEffect(() => {
+    avatarRef.current = avatarChoice;
+  }, [avatarChoice]);
 
   useEffect(() => {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- read saved history once after mount
       setHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]"));
+      setAvatarChoice(localStorage.getItem(AVATAR_KEY));
     } catch {
       /* no saved history */
     }
@@ -80,6 +88,7 @@ export default function SignChefApp() {
     endListening();
     wakeRef.current?.stop();
     wakeRef.current = null;
+    setWakeStatus({ state: "off", hand: false, palm: false });
     sessRef.current?.close();
     sessRef.current = null;
     closeCamera(camRef.current);
@@ -148,7 +157,12 @@ export default function SignChefApp() {
       if (!r || !text) return;
       const step = r.steps[s.step];
       let cmd = parseCommand(text);
+      const bareTimer = /^\W*(set |start )?(a |the )?timer\W*$/i.test(text);
       if (!cmd && /\btimer\b/i.test(text) && step?.timerSeconds) cmd = { kind: "timer_start", seconds: step.timerSeconds };
+      if (!cmd && bareTimer) {
+        dispatch({ type: "heard", text, action: "How long? Sign TIMER with a time, like TIMER 5 MINUTES." });
+        return;
+      }
       if (cmd) {
         dispatch({ type: "heard", text, action: describeCommand(cmd), command: true, timer: cmd.kind === "timer_start" });
         run(cmd);
@@ -162,8 +176,8 @@ export default function SignChefApp() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text, recipeId: r.id, stepIndex: s.step }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data?.error);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(res.status === 429 ? "busy" : String(data?.error ?? res.status));
         if (data.kind === "answer" || data.kind === "unclear") {
           const answer = data.answer || "Sorry, please sign that again.";
           dispatch({ type: "answer", question: text, text: answer });
@@ -180,8 +194,16 @@ export default function SignChefApp() {
           dispatch({ type: "heard", text, action: describeCommand(c), command: true, timer: c.kind === "timer_start" });
           run(c);
         }
-      } catch {
-        dispatch({ type: "heard", text, action: "Couldn't reach the assistant. Try a simple sign like NEXT." });
+      } catch (e) {
+        const why = e instanceof Error ? e.message : "";
+        dispatch({
+          type: "heard",
+          text,
+          action:
+            why === "busy"
+              ? "The assistant is busy. Try again in a minute, or use a simple sign like NEXT."
+              : `The assistant isn't answering right now${why ? ` (${why})` : ""}. Simple signs like NEXT still work.`,
+        });
       }
     },
     [run],
@@ -196,7 +218,11 @@ export default function SignChefApp() {
   const onWake = useCallback(() => {
     const s = stateRef.current;
     const sess = sessRef.current;
-    if (s.screen !== "cooking" || s.mode !== "sleeping" || !sess || callStatusRef.current !== "live") return;
+    if (s.screen !== "cooking" || s.mode !== "sleeping") return;
+    if (!sess || callStatusRef.current !== "live") {
+      dispatch({ type: "heard", text: "✋", action: "I saw your palm, but sign reading isn't connected. Use the buttons or type for now." });
+      return;
+    }
     dispatch({ type: "wake" });
     if (wakeRef.current) wakeRef.current.paused = true;
     sess.setVideoSending(true);
@@ -243,9 +269,19 @@ export default function SignChefApp() {
       navigator.wakeLock?.request("screen").then((l) => (wakeLockRef.current = l)).catch(() => {});
 
       if (videoRef.current) {
-        const w = new WakeDetector(videoRef.current, () => onWakeRef.current());
+        setWakeStatus({ state: "loading", hand: false, palm: false });
+        const w = new WakeDetector(
+          videoRef.current,
+          () => onWakeRef.current(),
+          (f) => {
+            const hand = f.hands > 0;
+            const palm = f.gesture === "Open_Palm" && f.score >= 0.5;
+            setWakeStatus((p) => (p.state === "ready" && p.hand === hand && p.palm === palm ? p : { state: "ready", hand, palm }));
+          },
+          { onError: () => setWakeStatus({ state: "error", hand: false, palm: false }) },
+        );
         wakeRef.current = w;
-        w.start().catch(() => setCamError("The wake sign isn't available on this device. Use the buttons or type."));
+        w.start().catch(() => setWakeStatus({ state: "error", hand: false, palm: false }));
       }
 
       setCall("connecting");
@@ -262,7 +298,7 @@ export default function SignChefApp() {
         },
         avatarStream: setAvatar,
         renderIdle: () => stateRef.current.mode === "asking" && dispatch({ type: "answerDone" }),
-      });
+      }, { avatar: avatarRef.current ?? undefined });
       sessRef.current = sess;
       sess.connect().catch((e) => {
         setCall("error");
@@ -343,7 +379,19 @@ export default function SignChefApp() {
             resuming={state.stats.startedAt > 0}
             onAllow={startCamera}
             onBack={() => (state.stats.startedAt > 0 ? dispatch({ type: "finish", now: Date.now() }) : dispatch({ type: "openRecipe", id: recipe.id }))}
-          />
+          >
+            <AvatarPicker
+              value={avatarChoice}
+              onChange={(id) => {
+                setAvatarChoice(id);
+                try {
+                  localStorage.setItem(AVATAR_KEY, id);
+                } catch {
+                  /* storage blocked */
+                }
+              }}
+            />
+          </Permission>
           <div className="hidden">{camera}</div>
         </>
       );
@@ -354,6 +402,7 @@ export default function SignChefApp() {
           state={state}
           camera={camera}
           callStatus={callStatus}
+          wakeStatus={wakeStatus}
           queuePosition={queuePosition}
           avatar={avatar}
           timers={timers}

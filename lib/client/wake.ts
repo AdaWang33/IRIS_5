@@ -9,7 +9,8 @@ import type { GestureRecognizer } from "@mediapipe/tasks-vision";
  * the cook has finished signing a request (hands drop).
  */
 
-const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm";
+// Served from our own site (copied from node_modules by scripts/copy-mediapipe.mjs).
+const WASM = "/mediapipe";
 const MODEL =
   "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task";
 
@@ -20,32 +21,40 @@ export type WakeOptions = {
   minScore?: number;
   /** Ignore new wakes for this long after one, ms. */
   cooldownMs?: number;
+  /** Hand tracking keeps failing on this device. */
+  onError?: (e: unknown) => void;
 };
 
 export type WakeFrame = { gesture: string | null; score: number; hands: number; at: number };
 
 let recognizerPromise: Promise<GestureRecognizer> | null = null;
+let cpuPromise: Promise<GestureRecognizer> | null = null;
+
+async function make(delegate: "GPU" | "CPU"): Promise<GestureRecognizer> {
+  const { FilesetResolver, GestureRecognizer } = await import("@mediapipe/tasks-vision");
+  const fileset = await FilesetResolver.forVisionTasks(WASM);
+  return GestureRecognizer.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: MODEL, delegate },
+    runningMode: "VIDEO",
+    numHands: 2,
+  });
+}
 
 async function loadRecognizer(): Promise<GestureRecognizer> {
   if (!recognizerPromise) {
-    recognizerPromise = (async () => {
-      const { FilesetResolver, GestureRecognizer } = await import("@mediapipe/tasks-vision");
-      const fileset = await FilesetResolver.forVisionTasks(WASM);
-      const make = (delegate: "GPU" | "CPU") =>
-        GestureRecognizer.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: MODEL, delegate },
-          runningMode: "VIDEO",
-          numHands: 2,
-        });
-      try {
-        return await make("GPU");
-      } catch {
-        return await make("CPU");
-      }
-    })();
+    recognizerPromise = make("GPU").catch(() => loadCpu());
     recognizerPromise.catch(() => (recognizerPromise = null));
   }
   return recognizerPromise;
+}
+
+/** Some GPUs load the model but then fail on every frame; the CPU is slower but works everywhere. */
+function loadCpu(): Promise<GestureRecognizer> {
+  if (!cpuPromise) {
+    cpuPromise = make("CPU");
+    cpuPromise.catch(() => (cpuPromise = null));
+  }
+  return cpuPromise;
 }
 
 export class WakeDetector {
@@ -66,9 +75,11 @@ export class WakeDetector {
   ) {}
 
   async start() {
-    const recognizer = await loadRecognizer();
-    const hold = this.opts.holdMs ?? 600;
-    const minScore = this.opts.minScore ?? 0.7;
+    let recognizer = await loadRecognizer();
+    const hold = this.opts.holdMs ?? 500;
+    const minScore = this.opts.minScore ?? 0.6;
+    let failures = 0;
+    let switching = false;
     const cooldown = this.opts.cooldownMs ?? 2500;
 
     const loop = () => {
@@ -80,7 +91,19 @@ export class WakeDetector {
       let result;
       try {
         result = recognizer.recognizeForVideo(this.video, now);
-      } catch {
+        failures = 0;
+      } catch (e) {
+        failures++;
+        if (failures === 15 && !switching) {
+          switching = true;
+          loadCpu()
+            .then((r) => {
+              recognizer = r;
+              failures = 0;
+            })
+            .catch(() => this.opts.onError?.(e))
+            .finally(() => (switching = false));
+        } else if (failures === 200) this.opts.onError?.(e);
         return;
       }
       const hands = result.landmarks?.length ?? 0;

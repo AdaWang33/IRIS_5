@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   if (!rateLimit(req, { limit: 10, windowMs: HOUR })) return tooMany();
   if (!process.env.SIGN_SPEAK_API_KEY) return missingKey();
 
-  const body = (await req.json().catch(() => ({}))) as { purpose?: Purpose };
+  const body = (await req.json().catch(() => ({}))) as { purpose?: Purpose; avatar?: string };
   const purpose: Purpose = body.purpose === "search" || body.purpose === "spike-sad" ? body.purpose : "cook";
 
   const slr: Record<string, unknown> = {
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
 
   const session: Record<string, unknown> =
     purpose === "cook"
-      ? { modalities: ["slr", "slg"], slr, slg: { avatar: MODELS.avatar } }
+      ? { modalities: ["slr", "slg"], slr, slg: avatarConfig(body.avatar) }
       : { modalities: ["slr"], slr };
 
   const res = await fetch(`${SIGN_SPEAK_BASE}/realtime/client_secrets`, {
@@ -35,4 +35,10 @@ export async function POST(req: Request) {
   });
   const data = await res.json().catch(() => ({}));
   return Response.json(data, { status: res.status });
+}
+
+/** The cook's chosen signer. v2 avatars can sit on a warm solid backdrop that matches the app. */
+function avatarConfig(choice: unknown): Record<string, unknown> {
+  const avatar = typeof choice === "string" && /^[\w-]{1,64}$/.test(choice) ? choice : MODELS.avatar;
+  return avatar.startsWith("v2-") ? { avatar, background: "solid", background_color: "#FEF3C7" } : { avatar };
 }
