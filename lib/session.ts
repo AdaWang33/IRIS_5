@@ -44,6 +44,8 @@ export type Action =
   | { type: "show"; view: View }
   | { type: "finish"; now: number }
   | { type: "resume" }
+  /** BACK from Congratulations while the camera is still on: straight back to the last step. */
+  | { type: "backToCooking" }
   | { type: "toFeedback" }
   | { type: "feedbackDone"; rating: State["rating"] }
   | { type: "wake" }
@@ -118,13 +120,17 @@ export function reducer(s: State, a: Action): State {
       return { ...s, screen: "finished", mode: "sleeping", answer: null, caption: "", stats: { ...s.stats, endedAt: a.now } };
     case "resume":
       return { ...s, screen: "permission" };
+    case "backToCooking":
+      return s.screen === "finished"
+        ? { ...s, screen: "cooking", mode: "sleeping", caption: "", stats: { ...s.stats, endedAt: null } }
+        : s;
     case "toFeedback":
       return { ...s, screen: "feedback" };
     case "feedbackDone":
       return { ...s, screen: "results", rating: a.rating };
 
     case "wake":
-      return s.screen === "cooking" && s.mode === "sleeping" ? { ...s, mode: "listening", caption: "" } : s;
+      return (s.screen === "cooking" || s.screen === "finished") && s.mode === "sleeping" ? { ...s, mode: "listening", caption: "" } : s;
     case "caption":
       return { ...s, caption: a.text };
     case "sleep":

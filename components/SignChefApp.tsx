@@ -26,6 +26,7 @@ export default function SignChefApp() {
   const recipe = RECIPES.find((r) => r.id === state.recipeId) ?? null;
 
   const [camError, setCamError] = useState<string | null>(null);
+  const [camLive, setCamLive] = useState(false);
   const [camBusy, setCamBusy] = useState(false);
   const [callStatus, setCallStatus] = useState<CallStatus>("connecting");
   const [queuePosition, setQueuePosition] = useState<number | null>(null);
@@ -95,6 +96,7 @@ export default function SignChefApp() {
     closeCamera(previewRef.current);
     camRef.current = null;
     previewRef.current = null;
+    setCamLive(false);
     if (videoRef.current) videoRef.current.srcObject = null;
     setAvatar(null);
     wakeLockRef.current?.release().catch(() => {});
@@ -110,6 +112,11 @@ export default function SignChefApp() {
       const r = RECIPES.find((x) => x.id === stateRef.current.recipeId);
       if (!r) return;
       const s = stateRef.current;
+      if (s.screen === "finished") {
+        if (c.kind === "back") dispatch({ type: "backToCooking" });
+        else if (c.kind === "next" || c.kind === "finished") dispatch({ type: "toFeedback" });
+        return;
+      }
       switch (c.kind) {
         case "next":
           dispatch({ type: "next", recipe: r });
@@ -156,6 +163,14 @@ export default function SignChefApp() {
       const r = RECIPES.find((x) => x.id === s.recipeId);
       if (!r || !text) return;
       const step = r.steps[s.step];
+      if (s.screen === "finished") {
+        const c = parseCommand(text);
+        if (c && (c.kind === "back" || c.kind === "next" || c.kind === "finished")) {
+          dispatch({ type: "heard", text, action: c.kind === "back" ? "Back to your last step" : "On to rating", command: true });
+          run(c);
+        } else dispatch({ type: "heard", text, action: "Sign BACK to keep cooking, or NEXT to rate it." });
+        return;
+      }
       let cmd = parseCommand(text);
       const bareTimer = /^\W*(set |start )?(a |the )?timer\W*$/i.test(text);
       if (!cmd && /\btimer\b/i.test(text) && step?.timerSeconds) cmd = { kind: "timer_start", seconds: step.timerSeconds };
@@ -218,7 +233,7 @@ export default function SignChefApp() {
   const onWake = useCallback(() => {
     const s = stateRef.current;
     const sess = sessRef.current;
-    if (s.screen !== "cooking" || s.mode !== "sleeping") return;
+    if ((s.screen !== "cooking" && s.screen !== "finished") || s.mode !== "sleeping") return;
     if (!sess || callStatusRef.current !== "live") {
       dispatch({ type: "heard", text: "✋", action: "I saw your palm, but sign reading isn't connected. Use the buttons or type for now." });
       return;
@@ -254,6 +269,7 @@ export default function SignChefApp() {
     try {
       const cam = await openCamera();
       camRef.current = cam;
+      setCamLive(true);
       cam.getVideoTracks()[0].enabled = false; // nothing goes to Sign-Speak until the wake sign
       // On-device wake needs the camera frames even while the outgoing track is disabled,
       // so the preview element gets its own clone of the track.
@@ -317,17 +333,20 @@ export default function SignChefApp() {
     onWakeRef.current = onWake;
   }, [onWake]);
 
+  // The camera stays on at Congratulations, so the cook can sign BACK to keep cooking.
   const finish = useCallback(() => {
-    stopCamera();
+    endListening();
+    sessRef.current?.cancelRender();
     dispatch({ type: "finish", now: Date.now() });
-  }, [stopCamera]);
+  }, [endListening]);
   useEffect(() => {
     finishRef.current = finish;
   }, [finish]);
 
-  // NEXT on the last step also finishes (the reducer moves to "finished"): turn the camera off then.
+  // The camera turns off once the cook leaves Congratulations for feedback (or goes home).
   useEffect(() => {
-    if (state.screen === "finished" && camRef.current) stopCamera();
+    const camScreens = ["permission", "cooking", "finished"];
+    if (!camScreens.includes(state.screen) && camRef.current) stopCamera();
   }, [state.screen, stopCamera]);
 
   /* ---------- screens ---------- */
@@ -352,7 +371,7 @@ export default function SignChefApp() {
     return (
       <Home
         onInspire={() => dispatch({ type: "inspire" })}
-        onSearch={(text) => {
+        onSearch={(text: string) => {
           const r = findRecipe(RECIPES, text);
           if (r) {
             preloadWake();
@@ -431,7 +450,16 @@ export default function SignChefApp() {
           recipe={recipe}
           stepNumber={state.step + 1}
           allDone={state.step === recipe.steps.length - 1 && state.view === "step"}
-          onBack={() => dispatch({ type: "resume" })}
+          camera={camLive ? camera : null}
+          cameraNote={
+            state.mode === "listening"
+              ? state.caption || "Listening… sign BACK or NEXT"
+              : state.heard?.action && state.heard.text !== "(button)"
+                ? state.heard.action
+                : "Hold up an open palm, then sign BACK to keep cooking or NEXT to rate it."
+          }
+          listening={state.mode === "listening"}
+          onBack={() => dispatch({ type: camLive ? "backToCooking" : "resume" })}
           onNext={() => dispatch({ type: "toFeedback" })}
         />
       );

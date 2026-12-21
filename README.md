@@ -6,14 +6,14 @@ Installable on Android as a PWA.
 
 ## How it works
 
-1. Home: type or **Sign it** (camera on only while you sign, then off), or **Give me some inspiration**.
+1. Home: type a dish and press **Search it** (the camera stays off here), or **Give me some inspiration**.
 2. Recipe page, then **Start cooking**, then a camera explainer and **Turn on camera**.
-3. Cooking: prep steps, "Ready to cook?", then cook steps. The camera stays on until **Finish cooking**.
+3. Cooking: prep steps, "Ready to cook?", then cook steps. The camera stays on until you leave the Congratulations page.
    - An **open palm** held for about half a second wakes SignChef. This runs on the device (MediaPipe); no video goes to Sign-Speak before it.
    - After the wake sign, video goes to Sign-Speak until your hands drop (10 s max).
    - Simple signs (NEXT, BACK, REPEAT, INGREDIENTS, TIMER 5 MINUTES, STOP TIMER, FINISHED) run quietly.
    - Anything else goes to `/api/ask` (Claude). Answers open full screen, signed by the live avatar first, with text underneath.
-4. **Finish cooking**, the FINISHED sign, or NEXT on the last step turns the camera off and opens "Congratulations! You made it!". BACK turns the camera on again; NEXT goes to feedback, then a results card.
+4. **Finish cooking**, the FINISHED sign, or NEXT on the last step opens "Congratulations! You made it!". The camera stays on there: wake and sign BACK (or press Back) to return to the last step with no new camera prompt, or NEXT to go on. Going on to feedback turns the camera off; then a results card.
 
 ## Run locally
 
