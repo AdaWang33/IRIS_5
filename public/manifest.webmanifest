@@ -1,1 +1,12 @@
-{ "name": "SignChef", "short_name": "SignChef", "start_url": "/", "display": "standalone", "background_color": "#fff7d6", "theme_color": "#f7d154", "icons": [] }
+{
+  "name": "SignChef",
+  "short_name": "SignChef",
+  "description": "Cook hands-free with sign language.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fef9c3",
+  "theme_color": "#facc15",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

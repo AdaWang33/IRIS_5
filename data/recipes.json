@@ -1,0 +1,85 @@
+[
+  {
+    "id": "eggs",
+    "title": "Soft scrambled eggs",
+    "servings": "1 person",
+    "minutes": 10,
+    "keywords": ["egg", "eggs", "scrambled", "breakfast", "quick", "fast", "easy", "simple"],
+    "ingredients": ["3 eggs", "1 tablespoon butter", "1 pinch of salt", "1 tablespoon chopped chives"],
+    "steps": [
+      { "phase": "prep", "text": "Chop the chives into small pieces." },
+      { "phase": "prep", "text": "Crack the eggs into a bowl. Add the salt and whisk until smooth." },
+      { "phase": "cook", "text": "Melt the butter in a pan on low heat." },
+      { "phase": "cook", "text": "Pour in the eggs. Stir slowly with a spatula for about 3 minutes.", "timerSeconds": 180 },
+      { "phase": "cook", "text": "Take the pan off the heat while the eggs still look a little wet." },
+      { "phase": "cook", "text": "Sprinkle the chives on top and serve." }
+    ]
+  },
+  {
+    "id": "pancakes",
+    "title": "Fluffy pancakes",
+    "servings": "8 pancakes",
+    "minutes": 25,
+    "keywords": ["pancake", "pancakes", "brunch", "sweet", "breakfast", "flapjack"],
+    "ingredients": ["1 cup flour", "2 tablespoons sugar", "2 teaspoons baking powder", "1 pinch of salt", "1 cup milk", "1 egg", "2 tablespoons melted butter"],
+    "steps": [
+      { "phase": "prep", "text": "Mix the flour, sugar, baking powder and salt in a big bowl." },
+      { "phase": "prep", "text": "In another bowl, whisk the milk, egg and melted butter." },
+      { "phase": "prep", "text": "Pour the wet mix into the dry mix. Stir until just combined. Small lumps are fine." },
+      { "phase": "prep", "text": "Let the batter rest for 5 minutes.", "timerSeconds": 300 },
+      { "phase": "cook", "text": "Heat a pan on medium. Pour in a quarter cup of batter." },
+      { "phase": "cook", "text": "Cook until bubbles form on top, about 2 minutes, then flip.", "timerSeconds": 120 },
+      { "phase": "cook", "text": "Cook the other side for 1 minute, then serve.", "timerSeconds": 60 }
+    ]
+  },
+  {
+    "id": "pasta",
+    "title": "Garlic butter pasta",
+    "servings": "2 people",
+    "minutes": 20,
+    "keywords": ["pasta", "spaghetti", "noodle", "noodles", "garlic", "dinner", "lunch", "italian"],
+    "ingredients": ["200 g spaghetti", "3 tablespoons butter", "3 garlic cloves", "1 teaspoon salt for the water", "Parmesan to serve"],
+    "steps": [
+      { "phase": "prep", "text": "Peel the garlic and slice it thin." },
+      { "phase": "prep", "text": "Grate the Parmesan." },
+      { "phase": "cook", "text": "Boil a big pot of water and add the salt." },
+      { "phase": "cook", "text": "Add the spaghetti. Cook for 9 minutes, stirring now and then.", "timerSeconds": 540 },
+      { "phase": "cook", "text": "Melt the butter in a pan on low heat. Add the garlic for 2 minutes.", "timerSeconds": 120 },
+      { "phase": "cook", "text": "Save half a cup of pasta water, then drain the pasta." },
+      { "phase": "cook", "text": "Toss the pasta in the garlic butter with a splash of pasta water. Top with Parmesan." }
+    ]
+  },
+  {
+    "id": "fried-rice",
+    "title": "Egg fried rice",
+    "servings": "2 people",
+    "minutes": 20,
+    "keywords": ["rice", "fried", "chinese", "asian", "leftover", "dinner", "lunch", "wok"],
+    "ingredients": ["2 cups cooked rice, cold", "2 eggs", "1 cup frozen peas and carrots", "2 green onions", "2 tablespoons soy sauce", "1 tablespoon oil"],
+    "steps": [
+      { "phase": "prep", "text": "Slice the green onions." },
+      { "phase": "prep", "text": "Beat the eggs in a small bowl." },
+      { "phase": "prep", "text": "Break up any clumps in the cold rice with your hands." },
+      { "phase": "cook", "text": "Heat the oil in a pan or wok on high heat." },
+      { "phase": "cook", "text": "Pour in the eggs. Stir for 1 minute until just set, then push them to the side.", "timerSeconds": 60 },
+      { "phase": "cook", "text": "Add the peas and carrots. Cook for 2 minutes.", "timerSeconds": 120 },
+      { "phase": "cook", "text": "Add the rice and soy sauce. Stir fry for 3 minutes.", "timerSeconds": 180 },
+      { "phase": "cook", "text": "Mix in the green onions and serve." }
+    ]
+  },
+  {
+    "id": "guacamole",
+    "title": "Fresh guacamole",
+    "servings": "4 people",
+    "minutes": 10,
+    "keywords": ["guacamole", "avocado", "dip", "snack", "mexican", "no cook", "party", "chips"],
+    "ingredients": ["2 ripe avocados", "1 lime", "1/4 red onion", "1 small tomato", "1 handful cilantro", "1/2 teaspoon salt"],
+    "steps": [
+      { "phase": "prep", "text": "Chop the red onion, tomato and cilantro into small pieces." },
+      { "phase": "prep", "text": "Cut the avocados in half, take out the pits, and scoop them into a bowl." },
+      { "phase": "cook", "text": "Mash the avocado with a fork. Leave some chunks." },
+      { "phase": "cook", "text": "Squeeze in the lime juice and add the salt." },
+      { "phase": "cook", "text": "Stir in the onion, tomato and cilantro. Taste and add more salt if needed." }
+    ]
+  }
+]
