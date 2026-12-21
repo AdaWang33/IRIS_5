@@ -121,7 +121,9 @@ export function Permission({
   resuming,
   onAllow,
   onBack,
+  children,
 }: {
+  children?: React.ReactNode;
   error: string | null;
   busy: boolean;
   resuming: boolean;
@@ -136,6 +138,7 @@ export function Permission({
         <li>✋ Your hands are watched on this device for the wake sign. That video doesn&rsquo;t leave your device.</li>
         <li>🔒 Video goes to Sign-Speak to read your signs only after you make the wake sign, until you finish that request.</li>
       </ul>
+      {children}
       {error && <p className="mt-5 rounded-xl bg-red-100 p-4 text-lg text-red-800">{error}</p>}
       <div className="mt-6 flex flex-wrap gap-3">
         <button onClick={onAllow} disabled={busy} className={`${btnPrimary} text-xl`}>

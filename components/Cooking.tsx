@@ -26,11 +26,14 @@ function useStepClip(text: string | null) {
   return id && clip?.text === text ? clip.url : null;
 }
 
+export type WakeStatus = { state: "off" | "loading" | "ready" | "error"; hand: boolean; palm: boolean };
+
 export default function Cooking({
   recipe,
   state,
   camera,
   callStatus,
+  wakeStatus,
   queuePosition,
   avatar,
   timers,
@@ -50,6 +53,7 @@ export default function Cooking({
   state: State;
   camera: ReactNode;
   callStatus: string;
+  wakeStatus: WakeStatus;
   queuePosition: number | null;
   avatar: MediaStream | null;
   timers: KitchenTimer[];
@@ -93,8 +97,9 @@ export default function Cooking({
         <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-cream p-4" aria-live="polite">
           <div className="text-lg font-bold text-gold">You asked</div>
           <div className="max-w-3xl text-center text-3xl font-extrabold">&ldquo;{state.answer?.question ?? state.heard?.text ?? state.caption}&rdquo;</div>
-          <div className="aspect-square w-full max-w-md overflow-hidden rounded-3xl border-4 border-ink bg-white">
-            <video ref={avatarRef} autoPlay playsInline muted className="h-full w-full object-cover" />
+          <div className="w-full max-w-2xl overflow-hidden rounded-[2rem] bg-[#FEF3C7] shadow-[0_8px_30px_#a1620733] ring-8 ring-butter">
+            {/* contain, not cover: cropping cuts off the signer's hands */}
+            <video ref={avatarRef} autoPlay playsInline muted className="max-h-[55vh] w-full object-contain" />
           </div>
           <div className="max-w-3xl text-center text-4xl leading-tight font-black">{state.mode === "thinking" ? "Thinking…" : state.answer?.text}</div>
           <button onClick={onCloseAnswer} className={`${btnSoft} text-lg`}>
@@ -203,12 +208,25 @@ export default function Cooking({
               <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-red-500" />
               Camera on
             </div>
+            {wakeStatus.state === "ready" && state.mode === "sleeping" && (
+              <div
+                className={`absolute top-2 right-2 rounded-full px-3 py-1 text-sm font-bold ${
+                  wakeStatus.palm ? "bg-green-500 text-white" : wakeStatus.hand ? "bg-butter text-ink" : "bg-black/70 text-white"
+                }`}
+              >
+                {wakeStatus.palm ? "✋ Palm seen, hold it" : wakeStatus.hand ? "✋ Hand seen" : "No hand in view"}
+              </div>
+            )}
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-3 font-bold">
-              {callStatus === "waiting"
+              {wakeStatus.state === "error"
+                ? "The wake sign can't run on this device. Use the buttons or type."
+                : wakeStatus.state === "loading"
+                  ? "Loading the wake sign…"
+                  : callStatus === "waiting"
                 ? `Waiting for a free slot${queuePosition ? ` (#${queuePosition})` : ""}…`
                 : callStatus === "connecting"
                   ? "Connecting to Sign-Speak…"
-                  : callStatus === "error"
+                  : callStatus === "error" || callStatus === "ended"
                     ? "Sign reading is offline. Use the buttons."
                     : state.mode === "listening"
                       ? "Listening… sign your request"

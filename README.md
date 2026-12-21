@@ -38,6 +38,8 @@ See `.env.example`. Keys are server-side only; never commit, print or share real
 | `POST /api/ask` `{text, recipeId, stepIndex}` | 60/hr | Claude Haiku (`claude-haiku-5-5`, low effort, short prompt) turns signed text into a command or a 25-word answer from the recipe. |
 | `POST /api/avatar` `{text}`, `GET /api/avatar?id=` | 30/hr | Pre-renders step clips (script only), and returns a fresh video URL for a clip. |
 | `POST /api/feedback` | 20/hr | Saves ratings to Supabase (RLS on, no public policies). |
+| `GET /api/avatars` | 60/hr | Lists Sign-Speak avatars so the cook can pick who signs answers. |
+| `GET /api/status` | – | Says which server keys are set (yes/no only). |
 
 ## Budget rules
 
@@ -55,6 +57,7 @@ See `.env.example`. Keys are server-side only; never commit, print or share real
 - `app/` routes, `app/spike` go/no-go test page
 - `components/` screens (`SignChefApp` holds the flow)
 - `lib/session.ts` flow state machine, `lib/commands.ts` sign-to-command rules, `lib/search.ts` recipe search
+- `public/mediapipe/` wake-sign wasm, copied from node_modules before dev and build (not committed)
 - `lib/client/` Sign-Speak WebRTC session, MediaPipe wake detector, kitchen timers
 - `lib/server/` rate limit, Sign-Speak and Claude helpers
 - `data/recipes.json` built-in recipes (prep and cook steps)

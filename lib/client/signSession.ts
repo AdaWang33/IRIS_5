@@ -44,6 +44,7 @@ export class SignSession {
     private purpose: Purpose,
     private camera: MediaStream,
     private on: SessionHandlers,
+    private opts: { avatar?: string } = {},
   ) {
     this.videoTrack = camera.getVideoTracks()[0] ?? null;
   }
@@ -53,9 +54,14 @@ export class SignSession {
     const mint = await fetch("/api/realtime-secret", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ purpose: this.purpose }),
+      body: JSON.stringify({ purpose: this.purpose, avatar: this.opts.avatar }),
     });
     const minted = await mint.json().catch(() => ({}));
+    // A chosen avatar Sign-Speak won't take: fall back to the default one.
+    if (mint.status === 400 && this.opts.avatar) {
+      this.opts = {};
+      return this.connect();
+    }
     if (!mint.ok) {
       const msg =
         mint.status === 429

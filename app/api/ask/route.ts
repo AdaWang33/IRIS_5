@@ -53,9 +53,11 @@ export async function POST(req: Request) {
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) return tooMany();
     if (err instanceof Anthropic.APIError) {
-      console.error("Claude API error", err.status);
-      return Response.json({ error: "assistant_unavailable" }, { status: 502 });
+      // Shows in Vercel's function logs. The message names the problem (bad key, model, credit), never the key.
+      console.error("Claude API error", err.status, err.message);
+      return Response.json({ error: `assistant_${err.status ?? "error"}` }, { status: 502 });
     }
-    throw err;
+    console.error("ask failed", err);
+    return Response.json({ error: "assistant_error" }, { status: 500 });
   }
 }
