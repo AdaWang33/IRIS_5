@@ -54,7 +54,7 @@ See `.env.example`. Keys are server-side only; never commit, print or share real
 
 ## Layout
 
-- `app/` routes, `app/spike` go/no-go test page
+- `app/` routes, `app/spike` go/no-go test page, `app/translate` bare camera-to-text IRIS test
 - `components/` screens (`SignChefApp` holds the flow)
 - `lib/session.ts` flow state machine, `lib/commands.ts` sign-to-command rules, `lib/search.ts` recipe search
 - `public/mediapipe/` wake-sign wasm, copied from node_modules before dev and build (not committed)
