@@ -1,0 +1,341 @@
+"use client";
+
+import { useState } from "react";
+import type { Recipe } from "@/lib/recipe";
+import RecipeArt from "./RecipeArt";
+
+export const btn = "min-h-11 rounded-xl px-5 py-2.5 font-bold transition-colors disabled:opacity-50";
+export const btnPrimary = `${btn} bg-ink text-butter hover:bg-stone-700`;
+export const btnSoft = `${btn} border border-yellow-500 bg-butter hover:bg-yellow-300`;
+export const card = "rounded-2xl bg-white shadow-[0_1px_0_#e7d98a,0_6px_18px_#a1620714]";
+
+/* ---------- Inspiration ---------- */
+
+export function Inspire({
+  recipes,
+  note,
+  history,
+  onOpen,
+  onHome,
+}: {
+  recipes: Recipe[];
+  note: string | null;
+  history: { recipe: string; title: string; when: string }[];
+  onOpen: (id: string) => void;
+  onHome: () => void;
+}) {
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-6">
+      <button onClick={onHome} className={btnSoft}>
+        ← Home
+      </button>
+      <h1 className="mt-5 text-5xl font-black">Need ideas?</h1>
+      <p className="mt-2 text-lg text-stone-600">{note ?? "Pick a recipe to see what you'll need."}</p>
+      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {recipes.map((r) => (
+          <button key={r.id} onClick={() => onOpen(r.id)} className={`${card} overflow-hidden text-left hover:ring-4 hover:ring-sun`}>
+            <RecipeArt id={r.id} />
+            <div className="p-4">
+              <div className="text-xl font-extrabold">{r.title}</div>
+              <div className="text-stone-600">
+                {r.minutes} min · {r.steps.length} steps · {r.servings}
+              </div>
+            </div>
+          </button>
+        ))}
+      </div>
+      {history.length > 0 && (
+        <>
+          <h2 className="mt-8 text-2xl font-extrabold">Your past sessions</h2>
+          <ul className="mt-2 space-y-2">
+            {history.slice(0, 5).map((h, i) => (
+              <li key={i} className={`${card} flex flex-wrap justify-between gap-2 px-4 py-2`}>
+                <span>
+                  <b>{h.recipe}</b> · {h.title}
+                </span>
+                <span className="text-stone-600">{h.when}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </main>
+  );
+}
+
+/* ---------- Recipe page ---------- */
+
+export function RecipePage({ recipe, onStart, onBack }: { recipe: Recipe; onStart: () => void; onBack: () => void }) {
+  const prep = recipe.steps.filter((s) => s.phase === "prep").length;
+  const cook = recipe.steps.length - prep;
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-6">
+      <button onClick={onBack} className={btnSoft}>
+        ← Back
+      </button>
+      <div className="mt-5 grid items-center gap-5 md:grid-cols-2">
+        <RecipeArt id={recipe.id} className="overflow-hidden rounded-2xl" />
+        <div>
+          <h1 className="text-5xl leading-none font-black">{recipe.title}</h1>
+          <p className="mt-3 text-lg text-stone-600">
+            About {recipe.minutes} minutes · {recipe.servings} · {prep} prep steps, then {cook} cooking steps
+          </p>
+        </div>
+      </div>
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <section className={`${card} p-5`}>
+          <h2 className="text-2xl font-extrabold">You&rsquo;ll need</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-6 text-lg">
+            {recipe.ingredients.map((i) => (
+              <li key={i}>{i}</li>
+            ))}
+          </ul>
+        </section>
+        <section className={`${card} p-5`}>
+          <h2 className="text-2xl font-extrabold">Ready?</h2>
+          <p className="mt-2 text-lg">
+            Prop up your phone or laptop where the camera can see your hands. Then sign while you cook:
+          </p>
+          <ul className="mt-2 space-y-1 text-lg">
+            <li>
+              <b>Open palm</b>, held for a second: wakes SignChef
+            </li>
+            <li>
+              Then <b>NEXT</b>, <b>BACK</b>, <b>TIMER 5 MINUTES</b>, <b>FINISHED</b>, or ask a question
+            </li>
+          </ul>
+          <button onClick={onStart} className={`${btnPrimary} mt-5 text-xl`}>
+            Start cooking
+          </button>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+/* ---------- Camera permission explainer ---------- */
+
+export function Permission({
+  error,
+  busy,
+  resuming,
+  onAllow,
+  onBack,
+}: {
+  error: string | null;
+  busy: boolean;
+  resuming: boolean;
+  onAllow: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-4 py-8">
+      <h1 className="text-4xl font-black">{resuming ? "Turn the camera back on?" : "SignChef needs your camera"}</h1>
+      <ul className="mt-5 space-y-3 text-lg">
+        <li>📷 The camera stays on while you cook, and turns off when you press <b>Finish cooking</b>.</li>
+        <li>✋ Your hands are watched on this device for the wake sign. That video doesn&rsquo;t leave your device.</li>
+        <li>🔒 Video goes to Sign-Speak to read your signs only after you make the wake sign, until you finish that request.</li>
+      </ul>
+      {error && <p className="mt-5 rounded-xl bg-red-100 p-4 text-lg text-red-800">{error}</p>}
+      <div className="mt-6 flex flex-wrap gap-3">
+        <button onClick={onAllow} disabled={busy} className={`${btnPrimary} text-xl`}>
+          {busy ? "Starting…" : "Turn on camera"}
+        </button>
+        <button onClick={onBack} className={btnSoft}>
+          Not now
+        </button>
+      </div>
+    </main>
+  );
+}
+
+/* ---------- Congratulations ---------- */
+
+export function Finished({
+  recipe,
+  stepNumber,
+  allDone,
+  onBack,
+  onNext,
+}: {
+  recipe: Recipe;
+  stepNumber: number;
+  allDone: boolean;
+  onBack: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-4 py-8">
+      <div className="inline-flex self-start rounded-full bg-white px-4 py-1.5 font-bold text-green-700">Camera off</div>
+      <RecipeArt id={recipe.id} className="mt-5 max-w-sm overflow-hidden rounded-2xl" />
+      <div className="mt-5 text-lg font-bold text-gold">
+        {allDone ? `All ${recipe.steps.length} steps done` : `Finished at step ${stepNumber} of ${recipe.steps.length}`}
+      </div>
+      <h1 className="text-6xl leading-none font-black">Congratulations! You made it!</h1>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <button onClick={onNext} className={`${btnPrimary} text-xl`}>
+          Next: rate it →
+        </button>
+        <button onClick={onBack} className={btnSoft}>
+          ← Back, I&rsquo;m not done
+        </button>
+      </div>
+      <p className="mt-3 text-stone-600">Back turns the camera on again.</p>
+    </main>
+  );
+}
+
+/* ---------- Feedback ---------- */
+
+function Stars({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  return (
+    <fieldset className="mt-5">
+      <legend className="text-lg font-bold">{label}</legend>
+      <div className="mt-1 flex gap-1">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-label={`${n} star${n > 1 ? "s" : ""}`}
+            aria-pressed={n === value}
+            onClick={() => onChange(n)}
+            className={`min-h-14 px-1 text-5xl leading-none ${n <= value ? "text-amber-500" : "text-stone-300"}`}
+          >
+            ★
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function Feedback({
+  recipe,
+  onDone,
+}: {
+  recipe: Recipe;
+  onDone: (r: { experience: number; recipe: number; comment: string } | null) => void;
+}) {
+  const [experience, setExperience] = useState(0);
+  const [recipeStars, setRecipeStars] = useState(0);
+  const [comment, setComment] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!experience) return setError("Pick 1 to 5 stars for how cooking with SignChef went.");
+    setSaving(true);
+    setError(null);
+    const rating = { experience, recipe: recipeStars, comment: comment.trim() };
+    const res = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        experience_rating: experience,
+        recipe_rating: recipeStars || null,
+        recipe_id: recipe.id,
+        comment: rating.comment || null,
+      }),
+    }).catch(() => null);
+    setSaving(false);
+    if (!res?.ok) {
+      setError("Couldn't save your feedback right now. You can skip.");
+      return;
+    }
+    onDone(rating);
+  };
+
+  return (
+    <main className="mx-auto max-w-2xl px-4 py-10">
+      <h1 className="text-5xl leading-none font-black">How did it go?</h1>
+      <form onSubmit={submit}>
+        <Stars label="How did you like cooking with SignChef?" value={experience} onChange={setExperience} />
+        <Stars label={`How did you like the ${recipe.title.toLowerCase()} recipe?`} value={recipeStars} onChange={setRecipeStars} />
+        <label htmlFor="fb-comment" className="mt-5 block text-lg font-bold">
+          Anything to tell us? (optional)
+        </label>
+        <textarea
+          id="fb-comment"
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          rows={3}
+          maxLength={2000}
+          className="mt-1 w-full rounded-xl border border-yellow-500 bg-white p-3 text-base"
+        />
+        {error && <p className="mt-3 text-red-700">{error}</p>}
+        <div className="mt-5 flex flex-wrap gap-3">
+          <button disabled={saving} className={`${btnPrimary} text-xl`}>
+            {saving ? "Saving…" : "See my results"}
+          </button>
+          <button type="button" onClick={() => onDone(null)} className={btnSoft}>
+            Skip
+          </button>
+        </div>
+      </form>
+    </main>
+  );
+}
+
+/* ---------- Results ---------- */
+
+export function resultTitle(recipe: Recipe, allDone: boolean, timers: number, questions: number): string {
+  const word = recipe.title.split(" ").pop()!.replace(/s$/, "");
+  if (allDone && (timers || questions)) return `${word[0].toUpperCase()}${word.slice(1)} Pro`;
+  if (allDone) return "Recipe Finisher";
+  return "Kitchen Explorer";
+}
+
+export function Results({
+  recipe,
+  title,
+  stats,
+  rating,
+  onHome,
+  onAgain,
+}: {
+  recipe: Recipe;
+  title: string;
+  stats: [string, string | number][];
+  rating: { experience: number; recipe: number; comment: string } | null;
+  onHome: () => void;
+  onAgain: () => void;
+}) {
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-10">
+      <section className="rounded-3xl bg-sun p-6">
+        <RecipeArt id={recipe.id} className="max-w-xs overflow-hidden rounded-2xl" />
+        <div className="mt-4 font-bold">{recipe.title}</div>
+        <h1 className="text-5xl leading-none font-black">{title}</h1>
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {stats.map(([label, value]) => (
+            <div key={label} className="rounded-xl bg-black/10 p-3">
+              {label}
+              <b className="block text-3xl font-black">{value}</b>
+            </div>
+          ))}
+        </div>
+      </section>
+      {rating && (
+        <p className={`${card} mt-4 p-4 text-lg`}>
+          Thanks! You gave SignChef <b className="text-amber-600">{"★".repeat(rating.experience)}</b>
+          {rating.recipe ? (
+            <>
+              {" "}
+              and the recipe <b className="text-amber-600">{"★".repeat(rating.recipe)}</b>
+            </>
+          ) : null}
+          .
+        </p>
+      )}
+      <div className="mt-5 flex flex-wrap gap-3">
+        <button onClick={onHome} className={`${btnPrimary} text-xl`}>
+          Cook something else
+        </button>
+        <button onClick={onAgain} className={btnSoft}>
+          Cook this again
+        </button>
+      </div>
+    </main>
+  );
+}

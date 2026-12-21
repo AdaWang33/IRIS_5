@@ -1,0 +1,264 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Recipe } from "@/lib/recipe";
+import { positionLabel, type State } from "@/lib/session";
+import { formatClock, formatDuration } from "@/lib/commands";
+import { remaining, type KitchenTimer } from "@/lib/client/useTimers";
+import clips from "@/data/avatar-clips.json";
+import { btnPrimary, btnSoft, card } from "./screens";
+
+/** Pre-rendered signing clip for a step, if one was made by scripts/prerender-avatars.mjs. */
+function useStepClip(text: string | null) {
+  const [clip, setClip] = useState<{ text: string; url: string | null } | null>(null);
+  const id = text ? (clips as Record<string, string>)[text] : undefined;
+  useEffect(() => {
+    if (!id || !text) return;
+    let off = false;
+    fetch(`/api/avatar?id=${encodeURIComponent(id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => !off && setClip({ text, url: d?.output?.url ?? null }))
+      .catch(() => !off && setClip({ text, url: null }));
+    return () => {
+      off = true;
+    };
+  }, [id, text]);
+  return id && clip?.text === text ? clip.url : null;
+}
+
+export default function Cooking({
+  recipe,
+  state,
+  camera,
+  callStatus,
+  queuePosition,
+  avatar,
+  timers,
+  now,
+  replay,
+  onNext,
+  onBack,
+  onIngredients,
+  onStartTimer,
+  onRemoveTimer,
+  onDismissTimers,
+  onFinish,
+  onCloseAnswer,
+  onTypeCommand,
+}: {
+  recipe: Recipe;
+  state: State;
+  camera: ReactNode;
+  callStatus: string;
+  queuePosition: number | null;
+  avatar: MediaStream | null;
+  timers: KitchenTimer[];
+  now: number;
+  replay: number;
+  onNext: () => void;
+  onBack: () => void;
+  onIngredients: () => void;
+  onStartTimer: (seconds: number) => void;
+  onRemoveTimer: (id: string) => void;
+  onDismissTimers: () => void;
+  onFinish: () => void;
+  onCloseAnswer: () => void;
+  onTypeCommand: (text: string) => void;
+}) {
+  const step = recipe.steps[state.step];
+  const firstCook = recipe.steps.findIndex((s) => s.phase === "cook");
+  const ringing = timers.filter((t) => t.done);
+  const clipUrl = useStepClip(state.view === "step" ? step.text : null);
+  const avatarRef = useRef<HTMLVideoElement>(null);
+  const [typed, setTyped] = useState("");
+
+  useEffect(() => {
+    if (avatarRef.current) avatarRef.current.srcObject = avatar;
+  }, [avatar, state.mode]);
+
+  const askOpen = state.mode === "thinking" || state.mode === "asking";
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      {ringing.length > 0 && (
+        <button onClick={onDismissTimers} className="timer-flash fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 text-center" role="alert">
+          <span className="text-[18vw] leading-none font-black">TIME!</span>
+          <span className="text-4xl font-extrabold">{ringing.map((t) => t.label).join(", ")}</span>
+          <span className="text-xl">Sign STOP TIMER, or tap anywhere</span>
+        </button>
+      )}
+
+      {/* Ask mode: full-screen signing avatar answers the question. */}
+      {askOpen && (
+        <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-cream p-4" aria-live="polite">
+          <div className="text-lg font-bold text-gold">You asked</div>
+          <div className="max-w-3xl text-center text-3xl font-extrabold">&ldquo;{state.answer?.question ?? state.heard?.text ?? state.caption}&rdquo;</div>
+          <div className="aspect-square w-full max-w-md overflow-hidden rounded-3xl border-4 border-ink bg-white">
+            <video ref={avatarRef} autoPlay playsInline muted className="h-full w-full object-cover" />
+          </div>
+          <div className="max-w-3xl text-center text-4xl leading-tight font-black">{state.mode === "thinking" ? "Thinking…" : state.answer?.text}</div>
+          <button onClick={onCloseAnswer} className={`${btnSoft} text-lg`}>
+            Back to the recipe
+          </button>
+        </div>
+      )}
+
+      <header className="flex flex-wrap items-center gap-3 border-b-2 border-yellow-300 px-4 py-3">
+        <h1 className="min-w-0 flex-1 truncate text-2xl font-extrabold">{recipe.title}</h1>
+        <div className="flex gap-1" aria-hidden="true">
+          {recipe.steps.map((s, i) => (
+            <i
+              key={i}
+              className={`h-3 w-6 rounded-full sm:w-10 ${
+                i < state.step || (state.view === "ready" && i <= state.step) ? "bg-amber-500" : i === state.step && state.view !== "ready" ? "bg-amber-500 ring-2 ring-ink" : s.phase === "prep" ? "bg-yellow-200" : "bg-orange-200"
+              }`}
+            />
+          ))}
+        </div>
+        <div className="text-xl font-extrabold text-gold">{positionLabel(recipe, state)}</div>
+        <button onClick={onFinish} className={btnPrimary}>
+          Finish cooking
+        </button>
+      </header>
+
+      <div className="grid flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <section className="flex flex-col gap-4">
+          {timers.length > 0 && (
+            <div className="flex flex-wrap gap-2" aria-label="Timers">
+              {timers.map((t) => {
+                const left = remaining(t, now);
+                return (
+                  <div key={t.id} className="relative min-w-48 overflow-hidden rounded-xl bg-butter px-4 py-2">
+                    <div className="absolute inset-y-0 left-0 bg-amber-400/60" style={{ width: `${t.totalSeconds ? (left / t.totalSeconds) * 100 : 0}%` }} />
+                    <div className="relative flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-sm">{t.label}{t.pausedRemaining !== null ? " · paused" : ""}</div>
+                        <div className="text-4xl font-black tabular-nums">{formatClock(left)}</div>
+                      </div>
+                      <button onClick={() => onRemoveTimer(t.id)} aria-label={`Cancel ${t.label} timer`} className="min-h-11 px-2 text-xl">
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {state.view === "ready" ? (
+            <div key="ready" className={`${card} step-enter flex flex-1 flex-col justify-center p-8`}>
+              <div className="text-xl font-extrabold text-gold">Prep done</div>
+              <p className="mt-2 text-6xl leading-none font-black">Ready to cook?</p>
+              <p className="mt-4 text-xl">
+                Next up: <b>{recipe.steps[firstCook]?.text}</b>
+              </p>
+              <p className="mt-4 text-lg text-stone-600">Sign NEXT to start cooking, or BACK to the last prep step.</p>
+            </div>
+          ) : state.view === "ingredients" ? (
+            <div key="ingr" className={`${card} step-enter flex-1 p-8`}>
+              <div className="text-xl font-extrabold text-gold">Ingredients ({recipe.servings})</div>
+              <ul className="mt-3 list-disc space-y-1 pl-8 text-3xl">
+                {recipe.ingredients.map((i) => (
+                  <li key={i}>{i}</li>
+                ))}
+              </ul>
+              <p className="mt-4 text-lg text-stone-600">Sign NEXT or BACK to return to the step.</p>
+            </div>
+          ) : (
+            <div key={`${state.step}-${replay}`} className={`${card} step-enter flex flex-1 flex-col justify-center p-8`}>
+              <div className="text-xl font-extrabold text-gold">{positionLabel(recipe, state)}</div>
+              <p className="mt-2 text-4xl leading-tight font-black sm:text-5xl">{step.text}</p>
+              {step.timerSeconds ? (
+                <button onClick={() => onStartTimer(step.timerSeconds!)} className={`${btnSoft} mt-6 self-start text-xl`}>
+                  Start {formatDuration(step.timerSeconds)} timer (or sign TIMER)
+                </button>
+              ) : null}
+              {state.step === recipe.steps.length - 1 && (
+                <p className="mt-6 text-2xl font-extrabold text-green-700">Last step. Sign NEXT or FINISHED when you&rsquo;re done.</p>
+              )}
+            </div>
+          )}
+
+          <nav className="grid grid-cols-3 gap-2 text-xl">
+            <button onClick={onBack} className={btnSoft}>
+              ← Back
+            </button>
+            <button onClick={onIngredients} className={btnSoft}>
+              Ingredients
+            </button>
+            <button onClick={onNext} className={btnPrimary}>
+              Next →
+            </button>
+          </nav>
+        </section>
+
+        <aside className="flex flex-col gap-3">
+          <div
+            className={`relative overflow-hidden rounded-2xl border-4 bg-black text-white transition ${
+              state.mode === "listening" ? "border-green-500 shadow-[0_0_28px_#22c55e88]" : "border-ink"
+            }`}
+          >
+            {camera}
+            <div className="absolute top-2 left-2 rounded-full bg-black/70 px-3 py-1 text-sm font-bold">
+              <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-red-500" />
+              Camera on
+            </div>
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-3 font-bold">
+              {callStatus === "waiting"
+                ? `Waiting for a free slot${queuePosition ? ` (#${queuePosition})` : ""}…`
+                : callStatus === "connecting"
+                  ? "Connecting to Sign-Speak…"
+                  : callStatus === "error"
+                    ? "Sign reading is offline. Use the buttons."
+                    : state.mode === "listening"
+                      ? "Listening… sign your request"
+                      : "Hold up an open palm to wake me"}
+            </div>
+          </div>
+
+          <div className={`${card} min-h-24 p-4`} aria-live="polite">
+            <div className="text-sm font-bold text-stone-500">I READ</div>
+            <div className="text-2xl font-extrabold text-green-700">{state.caption || state.heard?.text || "—"}</div>
+            {state.heard && !state.caption && <div className="text-stone-700">→ {state.heard.action}</div>}
+          </div>
+
+          {clipUrl && (
+            <div className={`${card} overflow-hidden`}>
+              <div className="px-4 pt-3 text-sm font-bold text-stone-500">THIS STEP IN ASL</div>
+              <video key={`${clipUrl}-${replay}`} src={clipUrl} autoPlay muted playsInline controls className="aspect-video w-full" />
+            </div>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (typed.trim()) onTypeCommand(typed.trim());
+              setTyped("");
+            }}
+            className="flex gap-2"
+          >
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder="Or type a command or question"
+              aria-label="Type a command or question"
+              className="min-h-11 flex-1 rounded-xl border border-yellow-500 bg-white px-3 text-base"
+            />
+            <button className={btnSoft}>Send</button>
+          </form>
+
+          <details className={`${card} p-4`}>
+            <summary className="cursor-pointer font-bold">What can I sign?</summary>
+            <ul className="mt-2 space-y-1">
+              <li>First, an open palm held up for a second</li>
+              <li>NEXT · BACK · AGAIN · INGREDIENTS</li>
+              <li>TIMER 5 MINUTES · STOP TIMER</li>
+              <li>FINISHED</li>
+              <li>Any question, like HOW-MUCH SALT?</li>
+            </ul>
+          </details>
+        </aside>
+      </div>
+    </div>
+  );
+}
