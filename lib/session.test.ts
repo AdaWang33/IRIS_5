@@ -48,6 +48,18 @@ describe("session", () => {
     expect(s.stats.startedAt).toBe(1);
   });
 
+  it("BACK from Congratulations with the camera on goes straight to the last step", () => {
+    let s = { ...cooking(), step: eggs.steps.length - 1 };
+    s = reducer(s, { type: "finish", now: 50 });
+    expect(s.screen).toBe("finished");
+    expect(reducer(s, { type: "wake" }).mode).toBe("listening");
+    s = reducer(s, { type: "backToCooking" });
+    expect(s.screen).toBe("cooking");
+    expect(s.step).toBe(eggs.steps.length - 1);
+    expect(s.stats.endedAt).toBeNull();
+    expect(reducer(initialState, { type: "backToCooking" }).screen).toBe("home");
+  });
+
   it("only wakes while cooking and asleep", () => {
     expect(reducer(initialState, { type: "wake" }).mode).toBe("sleeping");
     const s = reducer(cooking(), { type: "wake" });

@@ -134,7 +134,7 @@ export function Permission({
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-4 py-8">
       <h1 className="text-4xl font-black">{resuming ? "Turn the camera back on?" : "SignChef needs your camera"}</h1>
       <ul className="mt-5 space-y-3 text-lg">
-        <li>📷 The camera stays on while you cook, and turns off when you press <b>Finish cooking</b>.</li>
+        <li>📷 The camera stays on while you cook, and turns off when you leave the <b>Congratulations</b> page to rate your meal.</li>
         <li>✋ Your hands are watched on this device for the wake sign. That video doesn&rsquo;t leave your device.</li>
         <li>🔒 Video goes to Sign-Speak to read your signs only after you make the wake sign, until you finish that request.</li>
       </ul>
@@ -158,18 +158,44 @@ export function Finished({
   recipe,
   stepNumber,
   allDone,
+  camera,
+  cameraNote,
+  listening,
   onBack,
   onNext,
 }: {
   recipe: Recipe;
   stepNumber: number;
   allDone: boolean;
+  /** The live camera preview, while it is still on. */
+  camera: React.ReactNode | null;
+  cameraNote: string;
+  listening: boolean;
   onBack: () => void;
   onNext: () => void;
 }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-4 py-8">
-      <div className="inline-flex self-start rounded-full bg-white px-4 py-1.5 font-bold text-green-700">Camera off</div>
+      {camera ? (
+        <div className="flex flex-wrap items-center gap-4">
+          <div
+            className={`relative w-56 overflow-hidden rounded-2xl border-4 bg-black ${
+              listening ? "border-green-500 shadow-[0_0_24px_#22c55e88]" : "border-ink"
+            }`}
+          >
+            {camera}
+            <div className="absolute top-1.5 left-1.5 rounded-full bg-black/70 px-2 py-0.5 text-xs font-bold text-white">
+              <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-red-500" />
+              Camera on
+            </div>
+          </div>
+          <p className="max-w-xs text-lg font-bold" aria-live="polite">
+            {cameraNote}
+          </p>
+        </div>
+      ) : (
+        <div className="inline-flex self-start rounded-full bg-white px-4 py-1.5 font-bold text-green-700">Camera off</div>
+      )}
       <RecipeArt id={recipe.id} className="mt-5 max-w-sm overflow-hidden rounded-2xl" />
       <div className="mt-5 text-lg font-bold text-gold">
         {allDone ? `All ${recipe.steps.length} steps done` : `Finished at step ${stepNumber} of ${recipe.steps.length}`}
@@ -183,7 +209,9 @@ export function Finished({
           ← Back, I&rsquo;m not done
         </button>
       </div>
-      <p className="mt-3 text-stone-600">Back turns the camera on again.</p>
+      <p className="mt-3 text-stone-600">
+        {camera ? "The camera turns off when you go on to rating." : "Back turns the camera on again."}
+      </p>
     </main>
   );
 }
