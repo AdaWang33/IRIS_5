@@ -3,260 +3,317 @@
 // Reference signing videos made by Sign-Speak's avatar, and a check of what IRIS reads
 // from them. Each video plays into a live IRIS session the same way the camera does in
 // the app, so a good result here means the pipeline works and the signing is what matters.
-//
 // Budget: each phrase is rendered once (about $0.40 per minute of video, these are a few
-// seconds each). Ids are kept in data/test-clips.json, or on this device until committed.
-
+// seconds each). Sources are kept in data/test-clips.json, or on this device until committed.
+//
+// The committed clips are local, frame-duplicated extensions of the original avatar
+// renders (public/test-videos/*.mp4, 720x512, 30fps): every frame duplicated (0.5x
+// slowdown), first frame duplicated for a 1.5s lead-in, last frame duplicated for a
+// 2s tail. Originals were 0.65-1.95s; extended files are 4.8s (Back), 5.77s
+// (Next step) and 7.4s (salt question), so the player shows true extended durations
+// and no extra lead/tail holds or slowdown are needed at read time by default.
+// Regenerating with "Make the video" replaces a clip with a fresh, unextended
+// slggen render (stored on this device); use ?rate=0.5&lead=1500&tail=2000 for those.
+//
+// Experiment without a deploy via URL query parameters on /test-videos:
+//   ?rate=0.75            playbackRate (default 1)
+//   ?lead=1500&tail=2000  extra held-frame lead-in / tail in ms (default 0 / 0)
+//   ?purpose=cook         SignSession purpose: search (default) | cook | spike-sad
+//   ?width=1280&height=720  canvas size, video letterboxed to fit (default native)
+//   ?loop=3               repeat the clip N times during playback (default 1)
+// A debug log panel below shows timestamped status/interim/final/activity/raw
+// events and the effective parameters of the last run, no devtools needed.
 import { useEffect, useRef, useState } from "react";
-import saved from "@/data/test-clips.json";
-import { SignSession, type CallStatus } from "@/lib/client/signSession";
+import { SignSession } from "@/lib/client/signSession";
+import savedClips from "@/data/test-clips.json";
 import { btnPrimary, btnSoft, card } from "./screens";
 
-const PHRASES = ["Next step", "Back", "How much salt should I add?"];
-const LOCAL_KEY = "signchef.testClips.v1";
+const PHRASES = [
+  { text: "Next step", meaning: "Asks for the next step of the recipe" },
+  { text: "Back", meaning: "Asks to go back a step" },
+  { text: "How much salt should I add?", meaning: "A free-form cooking question" },
+];
 
-// Avatar clips are only 0.65-1.96s, too short for IRIS to segment and
-// finalize even with the existing short lead-in/tail waits. Hold the first frame
-// (letting the data channel open), play at half speed, and hold the last
-// frame before stop-slr. The final caption is timed from stop-slr, so
-// the 8s result timeout armed after it needs no extension.
-// Padding must duplicate frames, not just wait: a paused/ended video
-// element's captureStream may emit no frames during the hold, so IRIS
-// still receives only the ~1s clip. The read path therefore draws the
-// video onto a canvas and streams canvas.captureStream(30), redrawing
-// the current frame at ~30fps through the lead-in hold, the half-speed
-// playback, and the tail hold. Streamed totals are ~4.8s (Back),
-// ~5.8s (Next step) and ~7.4s (salt question) - each at least 3s of
-// real frames.
-const IRIS_LEAD_IN_MS = 1500;
-const IRIS_TAIL_MS = 2000;
-const IRIS_PLAYBACK_RATE = 0.5;
+// v2: ignore v1 ids so the committed extended local clips are not overridden
+// by stale slggen ids saved on this device.
+const LOCAL_KEY = "signchef.testClips.v2";
 
-type Clip = { id: string | null; state: "none" | "rendering" | "ready" | "error"; note?: string };
-type Reading = { text: string; confidence: number | null; at: string };
+type Purpose = "cook" | "search" | "spike-sad";
+type IrisParams = {
+  rate: number;
+  lead: number;
+  tail: number;
+  purpose: Purpose;
+  width: number;
+  height: number;
+  loop: number;
+};
+const DEFAULT_PARAMS: IrisParams = { rate: 1, lead: 0, tail: 0, purpose: "search", width: 0, height: 0, loop: 1 };
+
+function numParam(q: URLSearchParams, key: string, fallback: number, min: number, max: number) {
+  const raw = q.get(key);
+  if (raw === null) return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+// Read window.location directly instead of useSearchParams so this page needs
+// no Suspense boundary; params are re-read on every run.
+function parseParams(): IrisParams {
+  if (typeof window === "undefined") return DEFAULT_PARAMS;
+  const q = new URLSearchParams(window.location.search);
+  const pr = q.get("purpose");
+  return {
+    rate: numParam(q, "rate", DEFAULT_PARAMS.rate, 0.1, 2),
+    lead: Math.round(numParam(q, "lead", DEFAULT_PARAMS.lead, 0, 10000)),
+    tail: Math.round(numParam(q, "tail", DEFAULT_PARAMS.tail, 0, 10000)),
+    purpose: pr === "cook" || pr === "search" || pr === "spike-sad" ? pr : DEFAULT_PARAMS.purpose,
+    width: Math.round(numParam(q, "width", 0, 0, 3840)),
+    height: Math.round(numParam(q, "height", 0, 0, 3840)),
+    loop: Math.round(numParam(q, "loop", DEFAULT_PARAMS.loop, 1, 10)),
+  };
+}
+
+function describeParams(p: IrisParams) {
+  const size = p.width || p.height ? `${p.width || "native"}x${p.height || "native"}` : "native";
+  return `rate=${p.rate} lead=${p.lead}ms tail=${p.tail}ms purpose=${p.purpose} canvas=${size} loop=${p.loop}`;
+}
+
+// Committed clips are local paths; regenerated clips are slggen video ids.
+function srcFor(id: string) {
+  return id.startsWith("/") ? id : `/api/avatar/video?id=${encodeURIComponent(id)}`;
+}
+
+type ClipState = { videoId?: string; rendering?: boolean; error?: string; reading?: string; interim?: string };
 
 export default function TestVideos() {
-  const [clips, setClips] = useState<Record<string, Clip>>(() =>
-    Object.fromEntries(
-      PHRASES.map((p) => {
-        const id = (saved as Record<string, string>)[p] ?? null;
-        return [p, { id, state: id ? "ready" : "none" }];
-      }),
-    ),
+  const [clips, setClips] = useState<Record<string, ClipState>>(() =>
+    Object.fromEntries(PHRASES.map((p) => [p.text, { videoId: (savedClips as Record<string, string>)[p.text] }])),
   );
-  const [readings, setReadings] = useState<Record<string, Reading[]>>({});
-  const [busy, setBusy] = useState<string | null>(null);
-  const [live, setLive] = useState("");
-  const [status, setStatus] = useState<CallStatus | "off">("off");
-  const [error, setError] = useState<string | null>(null);
-  const videos = useRef<Record<string, HTMLVideoElement | null>>({});
-  const sessRef = useRef<SignSession | null>(null);
-  const finalRef = useRef<((t: string, c: number | null) => void) | null>(null);
+  const [params, setParams] = useState<IrisParams>(DEFAULT_PARAMS);
+  const [lastRun, setLastRun] = useState("(no run yet)");
+  const [logLines, setLogLines] = useState<string[]>([]);
+  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
-  // Ids made earlier on this device but not committed yet.
+  function log(msg: string) {
+    const stamp = new Date().toISOString().slice(11, 23);
+    setLogLines((prev) => [...prev.slice(-199), `${stamp} ${msg}`]);
+  }
+
   useEffect(() => {
+    const p = parseParams();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read URL params once after mount
+    setParams(p);
+    log(`params ${describeParams(p)} (defaults rate=1 lead=0 tail=0 purpose=search canvas=native loop=1)`);
     try {
       const local = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}") as Record<string, string>;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- read saved ids once after mount
-      setClips((c) => {
-        const next = { ...c };
-        for (const p of PHRASES) if (!next[p].id && local[p]) next[p] = { id: local[p], state: "ready" };
+      setClips((prev) => {
+        const next = { ...prev };
+        for (const [text, videoId] of Object.entries(local)) if (videoId) next[text] = { ...next[text], videoId };
         return next;
       });
-    } catch {
-      /* nothing saved */
-    }
-    return () => sessRef.current?.close();
+    } catch { /* no saved clips */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only
   }, []);
 
-  const setClip = (p: string, c: Clip) => setClips((all) => ({ ...all, [p]: c }));
-
-  const render = async (p: string) => {
-    setClip(p, { id: null, state: "rendering", note: "Asking Sign-Speak…" });
+  function remember(text: string, videoId: string) {
     try {
-      const res = await fetch("/api/avatar", {
+      const local = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}") as Record<string, string>;
+      local[text] = videoId;
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(local));
+    } catch { /* storage unavailable */ }
+  }
+
+  async function render(text: string) {
+    setClips((p) => ({ ...p, [text]: { ...p[text], rendering: true, error: undefined } }));
+    log(`make-video start "${text}" (regeneration replaces the extended local clip with an unextended slggen render)`);
+    try {
+      const start = await fetch("/api/avatar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: p }),
+        body: JSON.stringify({ text }),
       });
-      const job = await res.json().catch(() => ({}));
-      if (!res.ok || !job.id) throw new Error(job?.error?.message ?? job?.error ?? `HTTP ${res.status}`);
-      for (let i = 0; i < 100; i++) {
-        await new Promise((r) => setTimeout(r, 3000));
-        const g = await fetch(`/api/avatar?id=${encodeURIComponent(job.id)}`).then((r) => r.json());
-        setClip(p, { id: null, state: "rendering", note: `Rendering (${g.status ?? "…"})` });
-        if (g.status === "completed") {
-          const local = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}");
-          localStorage.setItem(LOCAL_KEY, JSON.stringify({ ...local, [p]: job.id }));
-          setClip(p, { id: job.id, state: "ready" });
+      const started = await start.json();
+      if (!start.ok) throw new Error(started.error ?? "The avatar could not start.");
+      const id = started.videoId as string;
+      for (let i = 0; i < 60; i++) {
+        const r = await fetch(`/api/avatar?id=${encodeURIComponent(id)}`);
+        const j = await r.json();
+        if (j.status === "completed") {
+          setClips((p) => ({ ...p, [text]: { videoId: id } }));
+          remember(text, id);
+          log(`make-video ready "${text}" id=${id}`);
           return;
         }
-        if (g.status === "failed" || g.status === "canceled") throw new Error(`Sign-Speak says ${g.status}`);
+        if (j.status === "failed") throw new Error("The avatar render failed. Try again.");
+        await new Promise((res) => setTimeout(res, 5000));
       }
-      throw new Error("Timed out");
+      throw new Error("The avatar is taking too long. Try again.");
     } catch (e) {
-      setClip(p, { id: null, state: "error", note: e instanceof Error ? e.message : String(e) });
+      const msg = e instanceof Error ? e.message : "Something went wrong.";
+      setClips((p) => ({ ...p, [text]: { ...p[text], rendering: false, error: msg } }));
+      log(`make-video error "${text}": ${msg}`);
     }
-  };
+  }
 
-  /** Play the clip into a live IRIS session (as if it were the camera) and collect the text. */
-  const read = async (p: string) => {
-    const v = videos.current[p];
-    if (!v) return;
-    setError(null);
-    setBusy(p);
-    setLive("");
-    let stopDraw: (() => void) | undefined;
+  // Play the clip into an IRIS session and show what it reads.
+  async function read(text: string) {
+    const video = videoRefs.current[text];
+    if (!video) return;
+    const p = parseParams();
+    setParams(p);
+    const runDesc = `"${text}" src=${video.currentSrc || video.src} native=${video.videoWidth}x${video.videoHeight} duration=${video.duration?.toFixed(2)}s ${describeParams(p)}`;
+    setLastRun(runDesc);
+    log(`run start ${runDesc}`);
+    setClips((prev) => ({ ...prev, [text]: { ...prev[text], reading: "Connecting…", interim: undefined } }));
+    let session: SignSession | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (reading: string) => {
+      if (timer) clearTimeout(timer);
+      session?.close();
+      setClips((prev) => ({ ...prev, [text]: { ...prev[text], reading, interim: undefined } }));
+      log(`run finish reading=${JSON.stringify(reading)}`);
+    };
     try {
-      v.muted = true;
-      v.currentTime = 0;
-      await v.play();
-      v.pause();
-      v.currentTime = 0;
-      // Canvas stream at native resolution: the draw loop runs from before
-      // connect through the lead-in hold, half-speed playback and tail
-      // hold, redrawing the current frame at ~30fps so held first/last
-      // frames are duplicated into the stream as real frames.
-      const canvas = document.createElement("canvas");
-      canvas.width = v.videoWidth || 640;
-      canvas.height = v.videoHeight || 480;
-      const ctx = canvas.getContext("2d");
-      const draw = () => { try { ctx?.drawImage(v, 0, 0, canvas.width, canvas.height); } catch { /* frame not ready yet */ } };
-      draw();
-      const drawTimer = setInterval(draw, 1000 / 30);
-      stopDraw = () => clearInterval(drawTimer);
-      const capture = (canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream }).captureStream?.(30);
-      if (!capture || !capture.getVideoTracks().length) throw new Error("This browser can't feed a video to IRIS. Use Chrome or Edge.");
-
-      sessRef.current?.close();
-      const done = new Promise<{ text: string; confidence: number | null }>((resolve) => {
-        finalRef.current = (text, confidence) => resolve({ text, confidence });
-      });
-      const s = new SignSession("search", capture, {
-        status: (st, info) => {
-          console.debug("[test-videos] status", st, info);
-          setStatus(st);
-          if (st === "error") setError(info?.message ?? "Sign-Speak stopped the session.");
-        },
-        interim: (t) => { console.debug("[test-videos] interim", t); setLive(t); },
-        final: (t, c) => { console.debug("[test-videos] final", t, c); finalRef.current?.(t, c); },
-      });
-      sessRef.current = s;
-      await s.connect();
-      s.startRecognition(); // held until the session is admitted
+      video.pause();
+      video.currentTime = 0;
+      video.playbackRate = p.rate;
       await new Promise<void>((resolve) => {
-        const go = () => {
-          if (s.closed) return resolve();
-          // Wait until admitted (status "live") before playing, so no signing is missed.
-          if ((statusRef.current ?? "") !== "live") return void setTimeout(go, 200);
-          setTimeout(() => {
-            v.playbackRate = IRIS_PLAYBACK_RATE;
-          v.play().catch(() => {});
-            v.onended = () => resolve();
-          }, IRIS_LEAD_IN_MS);
-        };
-        go();
+        if (video.readyState >= 2) resolve();
+        else video.addEventListener("canplay", () => resolve(), { once: true });
       });
-      await new Promise((r) => setTimeout(r, IRIS_TAIL_MS));
-      s.stopRecognition();
-      stopDraw?.();
-      const result = await Promise.race([
-        done,
-        new Promise<{ text: string; confidence: number | null }>((r) => setTimeout(() => r({ text: "(no result in 8 s)", confidence: null }), 8000)),
-      ]);
-      s.close();
-      sessRef.current = null;
-      setReadings((all) => ({
-        ...all,
-        [p]: [{ text: result.text || "(nothing recognized)", confidence: result.confidence, at: new Date().toLocaleTimeString() }, ...(all[p] ?? [])],
-      }));
+      // Stream through a canvas redrawn on every animation frame, so held
+      // frames are duplicated into the stream during any lead/tail hold (a
+      // paused video element's captureStream may emit nothing). The extended
+      // local files already bake in 1.5s/2s duplicated-frame padding, so the
+      // default lead/tail are 0 and rate is 1; the draw loop stays as a
+      // frame guarantee and enables width/height letterboxing.
+      const canvas = document.createElement("canvas");
+      canvas.width = p.width || video.videoWidth || 720;
+      canvas.height = p.height || video.videoHeight || 512;
+      const ctx = canvas.getContext("2d")!;
+      let drawing = true;
+      const draw = () => {
+        if (!drawing) return;
+        const vw = video.videoWidth || canvas.width;
+        const vh = video.videoHeight || canvas.height;
+        const scale = Math.min(canvas.width / vw, canvas.height / vh);
+        const dw = Math.round(vw * scale);
+        const dh = Math.round(vh * scale);
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(video, Math.round((canvas.width - dw) / 2), Math.round((canvas.height - dh) / 2), dw, dh);
+        requestAnimationFrame(draw);
+      };
+      draw();
+      const capture = canvas.captureStream(30);
+      log(`stream canvas=${canvas.width}x${canvas.height} captureStream(30)`);
+      session = new SignSession(p.purpose, capture, {
+        status: (s) => log(`status ${s}`),
+        interim: (t) => {
+          log(`interim ${JSON.stringify(t)}`);
+          setClips((prev) => ({ ...prev, [text]: { ...prev[text], interim: t } }));
+        },
+        final: (t) => {
+          log(`final ${JSON.stringify(t)}`);
+          finish(`IRIS read: ${t || "(nothing recognized)"}`);
+        },
+        activity: (state) => log(`activity ${state}`),
+        renderStarted: () => log("renderStarted"),
+        renderIdle: () => log("renderIdle"),
+        avatarStream: () => log("avatarStream"),
+        raw: (ev, at) => {
+          try { log(`raw at=${at} ${JSON.stringify(ev).slice(0, 300)}`); } catch { log("raw (unserializable)"); }
+        },
+      });
+      await session.connect();
+      log("session connected");
+      session.startRecognition();
+      log("startRecognition sent");
+      if (p.lead > 0) {
+        log(`lead hold ${p.lead}ms (first frame duplicated by draw loop)`);
+        await new Promise((r) => setTimeout(r, p.lead));
+      }
+      for (let i = 1; i <= p.loop; i++) {
+        video.currentTime = 0;
+        video.playbackRate = p.rate;
+        log(`play ${i}/${p.loop} at rate=${p.rate}`);
+        await video.play();
+        await Promise.race([
+          new Promise<void>((resolve) => video.addEventListener("ended", () => resolve(), { once: true })),
+          new Promise<void>((resolve) => setTimeout(resolve, ((video.duration || 8) / p.rate) * 1000 + 5000)),
+        ]);
+        log(`ended ${i}/${p.loop}`);
+      }
+      if (p.tail > 0) {
+        log(`tail hold ${p.tail}ms (last frame duplicated by draw loop)`);
+        await new Promise((r) => setTimeout(r, p.tail));
+      }
+      drawing = false;
+      session.stopRecognition();
+      log("stopRecognition sent; waiting up to 8s for final");
+      timer = setTimeout(() => { log("timeout: no final within 8s"); finish("IRIS read: (no result in 8 s)"); }, 8000);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      stopDraw?.();
-      v.playbackRate = 1; // restore normal preview speed
-      setBusy(null);
-      setLive("");
-    setStatus("off");
+      const msg = e instanceof Error ? e.message : "IRIS could not read the video.";
+      log(`run error ${msg}`);
+      finish(msg);
     }
-  };
-
-  const statusRef = useRef<CallStatus | "off">("off");
-  useEffect(() => {
-    statusRef.current = status;
-  }, [status]);
-
-  const newIds = Object.fromEntries(
-    PHRASES.filter((p) => clips[p].id && clips[p].id !== (saved as Record<string, string>)[p]).map((p) => [p, clips[p].id]),
-  );
+  }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="text-3xl font-black">IRIS test videos</h1>
-      <p className="mt-1 max-w-3xl text-stone-700">
-        Sign-Speak&rsquo;s avatar signs each phrase. <b>Read with IRIS</b> plays the video into a live IRIS session, exactly where your camera
-        would go in the app, and shows the text IRIS reads. Use the videos as a reference for your own signing, then try yourself on{" "}
-        <a className="underline" href="/translate">
-          /translate
-        </a>
-        .
-      </p>
-      {error && <p className="mt-3 rounded-xl bg-red-100 p-3 text-red-800">{error}</p>}
-
-      <div className="mt-5 grid gap-5 md:grid-cols-3">
-        {PHRASES.map((p) => {
-          const c = clips[p];
-          return (
-            <section key={p} className={`${card} flex flex-col gap-3 p-4`}>
-              <h2 className="text-xl font-black">&ldquo;{p}&rdquo;</h2>
-              {c.id ? (
-                <video
-                  ref={(el) => {
-                    videos.current[p] = el;
-                  }}
-                  src={`/api/avatar/video?id=${encodeURIComponent(c.id)}`}
-                  controls
-                  playsInline
-                  muted
-                  className="aspect-video w-full rounded-xl bg-amber-100"
-                />
-              ) : (
-                <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-amber-100 p-3 text-center text-stone-600">
-                  {c.state === "rendering" ? c.note : c.state === "error" ? `Failed: ${c.note}` : "No video yet"}
-                </div>
-              )}
-              {c.id ? (
-                <button className={btnPrimary} onClick={() => read(p)} disabled={busy !== null}>
-                  {busy === p ? (status === "live" ? "IRIS is reading…" : "Connecting…") : "Read with IRIS"}
-                </button>
-              ) : (
-                <button className={btnSoft} onClick={() => render(p)} disabled={c.state === "rendering"}>
-                  {c.state === "rendering" ? "Making the video…" : "Make the video"}
-                </button>
-              )}
-              {busy === p && <p className="min-h-6 font-mono text-sm">{live || "…"}</p>}
-              <ul className="space-y-1">
-                {(readings[p] ?? []).map((r, i) => (
-                  <li key={i} className="text-sm">
-                    <span className="font-bold">IRIS read: {r.text}</span>
-                    <span className="text-stone-500">
-                      {" "}
-                      {r.confidence !== null ? `· ${Math.round(r.confidence * 100)}%` : ""} · {r.at}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
+      <div>
+        <h1 className="text-2xl font-bold text-stone-800">Reference signing videos</h1>
+        <p className="mt-1 text-sm text-stone-500">
+          Avatar signing of known phrases, extended by duplicating frames (0.5x, 1.5s lead-in, 2s tail;
+          4.8-7.4s at 720x512, 30fps). Read each with IRIS to check the recognition pipeline end to end.
+          Override with URL params: ?rate=0.75, ?lead=1500&amp;tail=2000, ?purpose=cook,
+          ?width=1280&amp;height=720, ?loop=3.
+        </p>
       </div>
-
-      {Object.keys(newIds).length > 0 && (
-        <section className={`${card} mt-5 p-4`}>
-          <h2 className="font-bold">New video ids (send these to Claude so they&rsquo;re saved for everyone)</h2>
-          <pre className="mt-2 overflow-auto rounded-lg bg-stone-900 p-3 text-xs text-yellow-100">{JSON.stringify(newIds, null, 2)}</pre>
-        </section>
-      )}
+      <section className={`${card} p-4`} aria-label="Debug log">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-stone-800">Debug log</h2>
+          <button type="button" className={btnSoft} onClick={() => setLogLines([])}>Clear log</button>
+        </div>
+        <p className="mt-1 font-mono text-[11px] text-stone-500">params: {describeParams(params)}</p>
+        <p className="font-mono text-[11px] text-stone-500">last run: {lastRun}</p>
+        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-stone-100 p-2 font-mono text-[11px] leading-relaxed text-stone-700">
+          {logLines.length ? logLines.join(String.fromCharCode(10)) : "(no events yet)"}
+        </pre>
+      </section>
+      {PHRASES.map((phrase) => {
+        const clip = clips[phrase.text] ?? {};
+        return (
+          <section key={phrase.text} className={`${card} p-4`}>
+            <h2 className="text-lg font-semibold text-stone-800">“{phrase.text}”</h2>
+            <p className="text-sm text-stone-500">{phrase.meaning}</p>
+            {clip.videoId ? (
+              <video
+                ref={(el) => { videoRefs.current[phrase.text] = el; }}
+                src={srcFor(clip.videoId)}
+                controls
+                playsInline
+                preload="auto"
+                className="mt-3 aspect-video w-full rounded-xl bg-black object-contain"
+              />
+            ) : (
+              <p className="mt-3 text-sm text-stone-500">No video yet. Making one takes a minute or two.</p>
+            )}
+            {clip.error && <p className="mt-2 text-sm text-red-600">{clip.error}</p>}
+            {clip.interim && <p className="mt-2 text-sm italic text-stone-500">Hearing: {clip.interim}</p>}
+            {clip.reading && <p className="mt-2 text-sm font-medium text-stone-800">{clip.reading}</p>}
+            <div className="mt-3 flex gap-2">
+              <button type="button" className={btnSoft} disabled={clip.rendering} onClick={() => void render(phrase.text)}>
+                {clip.rendering ? "Making…" : clip.videoId ? "Make it again" : "Make the video"}
+              </button>
+              {clip.videoId && (
+                <button type="button" className={btnPrimary} onClick={() => void read(phrase.text)}>Read with IRIS</button>
+              )}
+            </div>
+          </section>
+        );
+      })}
     </main>
   );
 }
