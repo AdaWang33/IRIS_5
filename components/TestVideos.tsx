@@ -15,6 +15,15 @@ import { btnPrimary, btnSoft, card } from "./screens";
 const PHRASES = ["Next step", "Back", "How much salt should I add?"];
 const LOCAL_KEY = "signchef.testClips.v1";
 
+// Avatar clips are only 0.65-1.96s, too short for IRIS to segment and
+// finalize even with the existing short lead-in/tail waits. Hold the first frame
+// (letting the data channel open), play at half speed, and hold the last
+// frame before stop-slr. The final caption is timed from stop-slr, so
+// the 8s result timeout armed after it needs no extension.
+const IRIS_LEAD_IN_MS = 1000;
+const IRIS_TAIL_MS = 2000;
+const IRIS_PLAYBACK_RATE = 0.5;
+
 type Clip = { id: string | null; state: "none" | "rendering" | "ready" | "error"; note?: string };
 type Reading = { text: string; confidence: number | null; at: string };
 
@@ -119,13 +128,14 @@ export default function TestVideos() {
           // Wait until admitted (status "live") before playing, so no signing is missed.
           if ((statusRef.current ?? "") !== "live") return void setTimeout(go, 200);
           setTimeout(() => {
-            v.play().catch(() => {});
+            v.playbackRate = IRIS_PLAYBACK_RATE;
+          v.play().catch(() => {});
             v.onended = () => resolve();
-          }, 600);
+          }, IRIS_LEAD_IN_MS);
         };
         go();
       });
-      await new Promise((r) => setTimeout(r, 700));
+      await new Promise((r) => setTimeout(r, IRIS_TAIL_MS));
       s.stopRecognition();
       const result = await Promise.race([
         done,
@@ -140,6 +150,7 @@ export default function TestVideos() {
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
+      v.playbackRate = 1; // restore normal preview speed
       setBusy(null);
       setLive("");
       setStatus("off");
