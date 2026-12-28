@@ -20,7 +20,15 @@ const LOCAL_KEY = "signchef.testClips.v1";
 // (letting the data channel open), play at half speed, and hold the last
 // frame before stop-slr. The final caption is timed from stop-slr, so
 // the 8s result timeout armed after it needs no extension.
-const IRIS_LEAD_IN_MS = 1000;
+// Padding must duplicate frames, not just wait: a paused/ended video
+// element's captureStream may emit no frames during the hold, so IRIS
+// still receives only the ~1s clip. The read path therefore draws the
+// video onto a canvas and streams canvas.captureStream(30), redrawing
+// the current frame at ~30fps through the lead-in hold, the half-speed
+// playback, and the tail hold. Streamed totals are ~4.8s (Back),
+// ~5.8s (Next step) and ~7.4s (salt question) - each at least 3s of
+// real frames.
+const IRIS_LEAD_IN_MS = 1500;
 const IRIS_TAIL_MS = 2000;
 const IRIS_PLAYBACK_RATE = 0.5;
 
@@ -98,13 +106,26 @@ export default function TestVideos() {
     setError(null);
     setBusy(p);
     setLive("");
+    let stopDraw: (() => void) | undefined;
     try {
       v.muted = true;
       v.currentTime = 0;
       await v.play();
       v.pause();
       v.currentTime = 0;
-      const capture = (v as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream?.();
+      // Canvas stream at native resolution: the draw loop runs from before
+      // connect through the lead-in hold, half-speed playback and tail
+      // hold, redrawing the current frame at ~30fps so held first/last
+      // frames are duplicated into the stream as real frames.
+      const canvas = document.createElement("canvas");
+      canvas.width = v.videoWidth || 640;
+      canvas.height = v.videoHeight || 480;
+      const ctx = canvas.getContext("2d");
+      const draw = () => { try { ctx?.drawImage(v, 0, 0, canvas.width, canvas.height); } catch { /* frame not ready yet */ } };
+      draw();
+      const drawTimer = setInterval(draw, 1000 / 30);
+      stopDraw = () => clearInterval(drawTimer);
+      const capture = (canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream }).captureStream?.(30);
       if (!capture || !capture.getVideoTracks().length) throw new Error("This browser can't feed a video to IRIS. Use Chrome or Edge.");
 
       sessRef.current?.close();
@@ -113,11 +134,12 @@ export default function TestVideos() {
       });
       const s = new SignSession("search", capture, {
         status: (st, info) => {
+          console.debug("[test-videos] status", st, info);
           setStatus(st);
           if (st === "error") setError(info?.message ?? "Sign-Speak stopped the session.");
         },
-        interim: setLive,
-        final: (t, c) => finalRef.current?.(t, c),
+        interim: (t) => { console.debug("[test-videos] interim", t); setLive(t); },
+        final: (t, c) => { console.debug("[test-videos] final", t, c); finalRef.current?.(t, c); },
       });
       sessRef.current = s;
       await s.connect();
@@ -137,6 +159,7 @@ export default function TestVideos() {
       });
       await new Promise((r) => setTimeout(r, IRIS_TAIL_MS));
       s.stopRecognition();
+      stopDraw?.();
       const result = await Promise.race([
         done,
         new Promise<{ text: string; confidence: number | null }>((r) => setTimeout(() => r({ text: "(no result in 8 s)", confidence: null }), 8000)),
@@ -150,10 +173,11 @@ export default function TestVideos() {
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
+      stopDraw?.();
       v.playbackRate = 1; // restore normal preview speed
       setBusy(null);
       setLive("");
-      setStatus("off");
+    setStatus("off");
     }
   };
 
