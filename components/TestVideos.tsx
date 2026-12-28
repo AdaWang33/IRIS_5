@@ -24,11 +24,16 @@
 // A debug log panel below shows timestamped status/interim/final/activity/raw
 // events and the effective parameters of the last run, no devtools needed.
 import { useEffect, useRef, useState } from "react";
-import saved from "@/data/test-clips.json";
-import { SignSession, type CallStatus } from "@/lib/client/signSession";
+import { SignSession } from "@/lib/client/signSession";
+import savedClips from "@/data/test-clips.json";
 import { btnPrimary, btnSoft, card } from "./screens";
 
-const PHRASES = ["Next step", "Back", "How much salt should I add?"];
+const PHRASES = [
+  { text: "Next step", meaning: "Asks for the next step of the recipe" },
+  { text: "Back", meaning: "Asks to go back a step" },
+  { text: "How much salt should I add?", meaning: "A free-form cooking question" },
+];
+
 // v2: ignore v1 ids so the committed extended local clips are not overridden
 // by stale slggen ids saved on this device.
 const LOCAL_KEY = "signchef.testClips.v2";
@@ -39,26 +44,17 @@ type IrisParams = {
   lead: number;
   tail: number;
   purpose: Purpose;
-  width: number; // 0 = native videoWidth
-  height: number; // 0 = native videoHeight
+  width: number;
+  height: number;
   loop: number;
 };
-const DEFAULT_PARAMS: IrisParams = {
-  rate: 1,
-  lead: 0,
-  tail: 0,
-  purpose: "search",
-  width: 0,
-  height: 0,
-  loop: 1,
-};
+const DEFAULT_PARAMS: IrisParams = { rate: 1, lead: 0, tail: 0, purpose: "search", width: 0, height: 0, loop: 1 };
 
 function numParam(q: URLSearchParams, key: string, fallback: number, min: number, max: number) {
   const raw = q.get(key);
   if (raw === null) return fallback;
   const n = Number(raw);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 }
 
 // Read window.location directly instead of useSearchParams so this page needs
@@ -66,16 +62,12 @@ function numParam(q: URLSearchParams, key: string, fallback: number, min: number
 function parseParams(): IrisParams {
   if (typeof window === "undefined") return DEFAULT_PARAMS;
   const q = new URLSearchParams(window.location.search);
-  const purposeRaw = q.get("purpose");
-  const purpose: Purpose =
-    purposeRaw === "cook" || purposeRaw === "search" || purposeRaw === "spike-sad"
-      ? purposeRaw
-      : DEFAULT_PARAMS.purpose;
+  const pr = q.get("purpose");
   return {
     rate: numParam(q, "rate", DEFAULT_PARAMS.rate, 0.1, 2),
     lead: Math.round(numParam(q, "lead", DEFAULT_PARAMS.lead, 0, 10000)),
     tail: Math.round(numParam(q, "tail", DEFAULT_PARAMS.tail, 0, 10000)),
-    purpose,
+    purpose: pr === "cook" || pr === "search" || pr === "spike-sad" ? pr : DEFAULT_PARAMS.purpose,
     width: Math.round(numParam(q, "width", 0, 0, 3840)),
     height: Math.round(numParam(q, "height", 0, 0, 3840)),
     loop: Math.round(numParam(q, "loop", DEFAULT_PARAMS.loop, 1, 10)),
@@ -92,36 +84,22 @@ function srcFor(id: string) {
   return id.startsWith("/") ? id : `/api/avatar/video?id=${encodeURIComponent(id)}`;
 }
 
-type Clip = { id: string | null; state: "none" | "rendering" | "ready" | "error"; note?: string };
-type Reading = { text: string; confidence: number | null; at: string };
+type ClipState = { videoId?: string; rendering?: boolean; error?: string; reading?: string; interim?: string };
 
 export default function TestVideos() {
-  const [clips, setClips] = useState<Record<string, Clip>>(() =>
-    Object.fromEntries(
-      PHRASES.map((p) => {
-        const id = (saved as Record<string, string>)[p] ?? null;
-        return [p, { id, state: id ? "ready" : "none" }];
-      }),
-    ),
+  const [clips, setClips] = useState<Record<string, ClipState>>(() =>
+    Object.fromEntries(PHRASES.map((p) => [p.text, { videoId: (savedClips as Record<string, string>)[p.text] }])),
   );
-  const [readings, setReadings] = useState<Record<string, Reading[]>>({});
-  const [busy, setBusy] = useState<string | null>(null);
-  const [live, setLive] = useState("");
-  const [status, setStatus] = useState<CallStatus | "off">("off");
-  const [error, setError] = useState<string | null>(null);
   const [params, setParams] = useState<IrisParams>(DEFAULT_PARAMS);
-  const [lastRun, setLastRun] = useState<string>("(no run yet)");
+  const [lastRun, setLastRun] = useState("(no run yet)");
   const [logLines, setLogLines] = useState<string[]>([]);
-  const videos = useRef<Record<string, HTMLVideoElement | null>>({});
-  const sessRef = useRef<SignSession | null>(null);
-  const finalRef = useRef<((t: string, c: number | null) => void) | null>(null);
+  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
   function log(msg: string) {
     const stamp = new Date().toISOString().slice(11, 23);
     setLogLines((prev) => [...prev.slice(-199), `${stamp} ${msg}`]);
   }
 
-  // Ids made earlier on this device but not committed yet, plus URL params.
   useEffect(() => {
     const p = parseParams();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read URL params once after mount
@@ -129,80 +107,87 @@ export default function TestVideos() {
     log(`params ${describeParams(p)} (defaults rate=1 lead=0 tail=0 purpose=search canvas=native loop=1)`);
     try {
       const local = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}") as Record<string, string>;
-      setClips((c) => {
-        const next = { ...c };
-        for (const [phrase, id] of Object.entries(local)) {
-          if (next[phrase] && id) next[phrase] = { id, state: "ready" };
-        }
+      setClips((prev) => {
+        const next = { ...prev };
+        for (const [text, videoId] of Object.entries(local)) if (videoId) next[text] = { ...next[text], videoId };
         return next;
       });
-    } catch {
-      /* keep committed clips */
-    }
+    } catch { /* no saved clips */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only
   }, []);
 
-  async function makeVideo(phrase: string) {
-    setBusy(phrase);
-    setError(null);
-    setClips((c) => ({ ...c, [phrase]: { id: c[phrase]?.id ?? null, state: "rendering" } }));
-    log(`make-video start "${phrase}" (regeneration replaces the extended local clip with an unextended slggen render)`);
+  function remember(text: string, videoId: string) {
     try {
-      const r = await fetch("/api/avatar", {
+      const local = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}") as Record<string, string>;
+      local[text] = videoId;
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(local));
+    } catch { /* storage unavailable */ }
+  }
+
+  async function render(text: string) {
+    setClips((p) => ({ ...p, [text]: { ...p[text], rendering: true, error: undefined } }));
+    log(`make-video start "${text}" (regeneration replaces the extended local clip with an unextended slggen render)`);
+    try {
+      const start = await fetch("/api/avatar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: phrase }),
+        body: JSON.stringify({ text }),
       });
-      const j = (await r.json()) as { videoId?: string; error?: string };
-      if (!r.ok || !j.videoId) throw new Error(j.error ?? "The video could not be made.");
-      setClips((c) => ({ ...c, [phrase]: { id: j.videoId!, state: "ready" } }));
-      log(`make-video ready "${phrase}" id=${j.videoId}`);
-      try {
-        const local = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}") as Record<string, string>;
-        local[phrase] = j.videoId;
-        localStorage.setItem(LOCAL_KEY, JSON.stringify(local));
-      } catch {
-        /* device storage is a convenience */
+      const started = await start.json();
+      if (!start.ok) throw new Error(started.error ?? "The avatar could not start.");
+      const id = started.videoId as string;
+      for (let i = 0; i < 60; i++) {
+        const r = await fetch(`/api/avatar?id=${encodeURIComponent(id)}`);
+        const j = await r.json();
+        if (j.status === "completed") {
+          setClips((p) => ({ ...p, [text]: { videoId: id } }));
+          remember(text, id);
+          log(`make-video ready "${text}" id=${id}`);
+          return;
+        }
+        if (j.status === "failed") throw new Error("The avatar render failed. Try again.");
+        await new Promise((res) => setTimeout(res, 5000));
       }
+      throw new Error("The avatar is taking too long. Try again.");
     } catch (e) {
-      setClips((c) => ({
-        ...c,
-        [phrase]: { id: c[phrase]?.id ?? null, state: "error", note: e instanceof Error ? e.message : "Failed" },
-      }));
-      log(`make-video error "${phrase}": ${e instanceof Error ? e.message : "Failed"}`);
-    } finally {
-      setBusy(null);
+      const msg = e instanceof Error ? e.message : "Something went wrong.";
+      setClips((p) => ({ ...p, [text]: { ...p[text], rendering: false, error: msg } }));
+      log(`make-video error "${text}": ${msg}`);
     }
   }
 
-  async function readWithIris(phrase: string) {
-    const video = videos.current[phrase];
-    if (!video || busy) return;
+  // Play the clip into an IRIS session and show what it reads.
+  async function read(text: string) {
+    const video = videoRefs.current[text];
+    if (!video) return;
     const p = parseParams();
     setParams(p);
-    setBusy(phrase);
-    setError(null);
-    setLive("");
-    sessRef.current?.stop();
-    const started = Date.now();
-    const runDesc = `"${phrase}" src=${video.currentSrc || video.src} native=${video.videoWidth}x${video.videoHeight} duration=${video.duration?.toFixed(2)}s ${describeParams(p)}`;
+    const runDesc = `"${text}" src=${video.currentSrc || video.src} native=${video.videoWidth}x${video.videoHeight} duration=${video.duration?.toFixed(2)}s ${describeParams(p)}`;
     setLastRun(runDesc);
     log(`run start ${runDesc}`);
+    setClips((prev) => ({ ...prev, [text]: { ...prev[text], reading: "Connecting…", interim: undefined } }));
+    let session: SignSession | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (reading: string) => {
+      if (timer) clearTimeout(timer);
+      session?.close();
+      setClips((prev) => ({ ...prev, [text]: { ...prev[text], reading, interim: undefined } }));
+      log(`run finish reading=${JSON.stringify(reading)}`);
+    };
     try {
       video.pause();
-      video.muted = true;
       video.currentTime = 0;
       video.playbackRate = p.rate;
       await new Promise<void>((resolve) => {
         if (video.readyState >= 2) resolve();
         else video.addEventListener("canplay", () => resolve(), { once: true });
       });
-      // Padding must duplicate frames, not just wait: a paused/ended video
-      // element's captureStream may emit no frames during a hold. Draw the
-      // video onto a canvas and stream canvas.captureStream(30), redrawing
-      // the current frame at ~30fps through any lead hold, playback, and
-      // tail hold. The extended local files already bake in 1.5s/2s
-      // duplicated-frame padding, so default lead/tail are 0 and rate is 1.
+      // Stream through a canvas redrawn on every animation frame, so held
+      // frames are duplicated into the stream during any lead/tail hold (a
+      // paused video element's captureStream may emit nothing). The extended
+      // local files already bake in 1.5s/2s duplicated-frame padding, so the
+      // default lead/tail are 0 and rate is 1; the draw loop stays as a
+      // frame guarantee and enables width/height letterboxing.
       const canvas = document.createElement("canvas");
       canvas.width = p.width || video.videoWidth || 720;
       canvas.height = p.height || video.videoHeight || 512;
@@ -210,7 +195,6 @@ export default function TestVideos() {
       let drawing = true;
       const draw = () => {
         if (!drawing) return;
-        // Letterbox: scale to fit the canvas, centered on black.
         const vw = video.videoWidth || canvas.width;
         const vh = video.videoHeight || canvas.height;
         const scale = Math.min(canvas.width / vw, canvas.height / vh);
@@ -222,43 +206,30 @@ export default function TestVideos() {
         requestAnimationFrame(draw);
       };
       draw();
-      const stream = canvas.captureStream(30);
+      const capture = canvas.captureStream(30);
       log(`stream canvas=${canvas.width}x${canvas.height} captureStream(30)`);
-      const result = new Promise<{ text: string; confidence: number | null }>((resolve) => {
-        finalRef.current = (text, confidence) => resolve({ text, confidence });
-      });
-      const sess = new SignSession({
-        purpose: p.purpose,
-        onStatus: (s) => {
-          setStatus(s);
-          log(`status ${s}`);
-        },
-        onInterim: (t) => {
-          setLive(t);
+      session = new SignSession(p.purpose, capture, {
+        status: (s) => log(`status ${s}`),
+        interim: (t) => {
           log(`interim ${JSON.stringify(t)}`);
+          setClips((prev) => ({ ...prev, [text]: { ...prev[text], interim: t } }));
         },
-        onFinal: (t, c) => {
-          log(`final ${JSON.stringify(t)} confidence=${c}`);
-          finalRef.current?.(t, c);
+        final: (t) => {
+          log(`final ${JSON.stringify(t)}`);
+          finish(`IRIS read: ${t || "(nothing recognized)"}`);
         },
-        onActivity: (a) => log(`activity ${JSON.stringify(a)}`),
-        onRenderStarted: () => log("renderStarted"),
-        onRenderIdle: () => log("renderIdle"),
-        onRaw: (msg) => {
-          try {
-            log(`raw ${JSON.stringify(msg).slice(0, 300)}`);
-          } catch {
-            log("raw (unserializable message)");
-          }
-        },
-        onError: (m) => {
-          setError(m);
-          log(`error ${m}`);
+        activity: (state) => log(`activity ${state}`),
+        renderStarted: () => log("renderStarted"),
+        renderIdle: () => log("renderIdle"),
+        avatarStream: () => log("avatarStream"),
+        raw: (ev, at) => {
+          try { log(`raw at=${at} ${JSON.stringify(ev).slice(0, 300)}`); } catch { log("raw (unserializable)"); }
         },
       });
-      sessRef.current = sess;
-      await sess.start(stream);
-      log("session started; stop-slr is sent by stop() after playback + tail");
+      await session.connect();
+      log("session connected");
+      session.startRecognition();
+      log("startRecognition sent");
       if (p.lead > 0) {
         log(`lead hold ${p.lead}ms (first frame duplicated by draw loop)`);
         await new Promise((r) => setTimeout(r, p.lead));
@@ -270,9 +241,7 @@ export default function TestVideos() {
         await video.play();
         await Promise.race([
           new Promise<void>((resolve) => video.addEventListener("ended", () => resolve(), { once: true })),
-          new Promise<void>((resolve) =>
-            setTimeout(resolve, ((video.duration || 8) / p.rate) * 1000 + 5000),
-          ),
+          new Promise<void>((resolve) => setTimeout(resolve, ((video.duration || 8) / p.rate) * 1000 + 5000)),
         ]);
         log(`ended ${i}/${p.loop}`);
       }
@@ -281,104 +250,70 @@ export default function TestVideos() {
         await new Promise((r) => setTimeout(r, p.tail));
       }
       drawing = false;
-      sess.stop();
-      log("stop sent; waiting up to 8s for final");
-      const got = await Promise.race([
-        result,
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
-      ]);
-      if (!got) log("timeout: no final within 8s of stop");
-      const secs = ((Date.now() - started) / 1000).toFixed(1);
-      setReadings((r) => ({
-        ...r,
-        [phrase]: [
-          { text: got?.text ?? "(no result in 8 s)", confidence: got?.confidence ?? null, at: `${secs}s` },
-          ...(r[phrase] ?? []),
-        ],
-      }));
-      log(`run done in ${secs}s result=${JSON.stringify(got?.text ?? "(no result in 8 s)")}`);
+      session.stopRecognition();
+      log("stopRecognition sent; waiting up to 8s for final");
+      timer = setTimeout(() => { log("timeout: no final within 8s"); finish("IRIS read: (no result in 8 s)"); }, 8000);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "IRIS could not read the video.");
-      log(`run error ${e instanceof Error ? e.message : "unknown"}`);
-    } finally {
-      sessRef.current?.stop();
-      sessRef.current = null;
-      setStatus("off");
-      setBusy(null);
+      const msg = e instanceof Error ? e.message : "IRIS could not read the video.";
+      log(`run error ${msg}`);
+      finish(msg);
     }
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
       <div>
-        <h1 className="text-2xl font-bold">Reference signing videos</h1>
+        <h1 className="text-2xl font-bold text-stone-800">Reference signing videos</h1>
         <p className="mt-1 text-sm text-stone-500">
           Avatar signing of known phrases, extended by duplicating frames (0.5x, 1.5s lead-in, 2s tail;
           4.8-7.4s at 720x512, 30fps). Read each with IRIS to check the recognition pipeline end to end.
-          Override with URL params: ?rate=0.75, ?lead=1500&amp;tail=2000, ?purpose=cook, ?width=1280&amp;height=720,
-          ?loop=3.
+          Override with URL params: ?rate=0.75, ?lead=1500&amp;tail=2000, ?purpose=cook,
+          ?width=1280&amp;height=720, ?loop=3.
         </p>
       </div>
       <section className={`${card} p-4`} aria-label="Debug log">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Debug log</h2>
-          <button type="button" className={btnSoft} onClick={() => setLogLines([])}>
-            Clear log
-          </button>
+          <h2 className="text-sm font-semibold text-stone-800">Debug log</h2>
+          <button type="button" className={btnSoft} onClick={() => setLogLines([])}>Clear log</button>
         </div>
         <p className="mt-1 font-mono text-[11px] text-stone-500">params: {describeParams(params)}</p>
         <p className="font-mono text-[11px] text-stone-500">last run: {lastRun}</p>
         <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-stone-100 p-2 font-mono text-[11px] leading-relaxed text-stone-700">
-          {logLines.length ? logLines.join("\n") : "(no events yet)"}
+          {logLines.length ? logLines.join(String.fromCharCode(10)) : "(no events yet)"}
         </pre>
       </section>
-      {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {PHRASES.map((phrase) => {
-        const clip = clips[phrase];
+        const clip = clips[phrase.text] ?? {};
         return (
-          <section key={phrase} className={`${card} p-4`}>
-            <h2 className="text-lg font-semibold">“{phrase}”</h2>
-            {clip?.state === "ready" && clip.id ? (
+          <section key={phrase.text} className={`${card} p-4`}>
+            <h2 className="text-lg font-semibold text-stone-800">“{phrase.text}”</h2>
+            <p className="text-sm text-stone-500">{phrase.meaning}</p>
+            {clip.videoId ? (
               <video
-                ref={(el) => {
-                  videos.current[phrase] = el;
-                }}
-                src={srcFor(clip.id)}
+                ref={(el) => { videoRefs.current[phrase.text] = el; }}
+                src={srcFor(clip.videoId)}
                 controls
                 playsInline
                 preload="auto"
                 className="mt-3 aspect-video w-full rounded-xl bg-black object-contain"
               />
             ) : (
-              <p className="mt-2 text-sm text-stone-500">
-                {clip?.state === "rendering"
-                  ? "The avatar is signing this now. It takes a minute or two."
-                  : clip?.state === "error"
-                    ? (clip.note ?? "That did not work. Try again.")
-                    : "No video yet for this phrase."}
-              </p>
+              <p className="mt-3 text-sm text-stone-500">No video yet. Making one takes a minute or two.</p>
             )}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" className={btnSoft} disabled={busy !== null} onClick={() => void makeVideo(phrase)}>
-                {clip?.state === "rendering" ? "Making…" : clip?.id ? "Make it again" : "Make the video"}
+            {clip.error && <p className="mt-2 text-sm text-red-600">{clip.error}</p>}
+            {clip.interim && <p className="mt-2 text-sm italic text-stone-500">Hearing: {clip.interim}</p>}
+            {clip.reading && <p className="mt-2 text-sm font-medium text-stone-800">{clip.reading}</p>}
+            <div className="mt-3 flex gap-2">
+              <button type="button" className={btnSoft} disabled={clip.rendering} onClick={() => void render(phrase.text)}>
+                {clip.rendering ? "Making…" : clip.videoId ? "Make it again" : "Make the video"}
               </button>
-              {clip?.state === "ready" && (
-                <button type="button" className={btnPrimary} disabled={busy !== null} onClick={() => void readWithIris(phrase)}>
-                  {busy === phrase ? "Reading…" : "Read with IRIS"}
-                </button>
+              {clip.videoId && (
+                <button type="button" className={btnPrimary} onClick={() => void read(phrase.text)}>Read with IRIS</button>
               )}
-              {busy === phrase && status !== "off" && <span className="text-sm text-stone-500">{status}…</span>}
             </div>
-            {busy === phrase && live && <p className="mt-2 text-sm italic text-stone-500">Hearing: {live}</p>}
-            {(readings[phrase] ?? []).map((r, i) => (
-              <p key={i} className="mt-2 text-sm">
-                <span className="text-stone-500">IRIS read ({r.at}):</span> {r.text || "(nothing recognized)"}
-                {r.confidence !== null && <span className="text-stone-400"> · {Math.round(r.confidence * 100)}%</span>}
-              </p>
-            ))}
           </section>
         );
       })}
-    </div>
+    </main>
   );
 }
