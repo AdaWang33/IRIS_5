@@ -23,6 +23,7 @@
 //   ?loop=3               repeat the clip N times during playback (default 1)
 // A debug log panel below shows timestamped status/interim/final/activity/raw
 // events and the effective parameters of the last run, no devtools needed.
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { SignSession } from "@/lib/client/signSession";
 import savedClips from "@/data/test-clips.json";
@@ -264,33 +265,31 @@ export default function TestVideos() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div>
-        <h1 className="font-serif text-3xl text-ink">Reference signing videos</h1>
-        <p className="mt-1 text-sm text-muted">
-          Avatar signing of known phrases, extended by duplicating frames (0.5x, 1.5s lead-in, 2s tail;
-          4.8-7.4s at 720x512, 30fps). Read each with IRIS to check the recognition pipeline end to end.
-          Override with URL params: ?rate=0.75, ?lead=1500&amp;tail=2000, ?purpose=cook,
-          ?width=1280&amp;height=720, ?loop=3.
+    <main className="mx-auto flex w-full max-w-[720px] flex-col gap-5 px-6 pt-8 pb-16">
+      <Link href="/" className="w-fit rounded-lg px-2 py-1 text-sm text-muted hover:bg-mint-hover hover:text-ink">
+        ← SignChef home
+      </Link>
+
+      <header>
+        <p className="text-xs font-medium tracking-wider text-brand">SIGN TESTS</p>
+        <h1 className="mt-1 font-serif text-4xl leading-tight text-ink">Reference signing videos</h1>
+        <p className="mt-3 text-muted">
+          Each video is the avatar signing a known phrase. Press <span className="font-medium text-ink">Read with IRIS</span> to
+          send it through the same recognition the cooking screen uses. If IRIS reads these correctly, the pipeline works and
+          any trouble is in how a phrase is signed to the camera.
         </p>
+      </header>
+
+      <div className="rounded-2xl bg-mint px-5 py-4 text-sm text-forest">
+        Clips are slowed to half speed with a 1.5 s lead-in and a 2 s tail, at 720×512 and 30 fps (4.8 to 7.4 s long).
       </div>
-      <section className={`${card} p-4`} aria-label="Debug log">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-ink">Debug log</h2>
-          <button type="button" className={btnSoft} onClick={() => setLogLines([])}>Clear log</button>
-        </div>
-        <p className="mt-1 font-mono text-[11px] text-muted">params: {describeParams(params)}</p>
-        <p className="font-mono text-[11px] text-muted">last run: {lastRun}</p>
-        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-mint p-2 font-mono text-[11px] leading-relaxed text-muted">
-          {logLines.length ? logLines.join(String.fromCharCode(10)) : "(no events yet)"}
-        </pre>
-      </section>
+
       {PHRASES.map((phrase) => {
         const clip = clips[phrase.text] ?? {};
         return (
-          <section key={phrase.text} className={`${card} p-4`}>
-            <h2 className="text-lg font-semibold text-ink">“{phrase.text}”</h2>
-            <p className="text-sm text-muted">{phrase.meaning}</p>
+          <section key={phrase.text} className={`${card} p-5`}>
+            <h2 className="font-serif text-2xl text-ink">“{phrase.text}”</h2>
+            <p className="mt-0.5 text-sm text-muted">{phrase.meaning}</p>
             {clip.videoId ? (
               <video
                 ref={(el) => { videoRefs.current[phrase.text] = el; }}
@@ -298,25 +297,42 @@ export default function TestVideos() {
                 controls
                 playsInline
                 preload="auto"
-                className="mt-3 aspect-video w-full rounded-xl bg-black object-contain"
+                className="mt-4 aspect-video w-full rounded-xl bg-forest object-contain"
               />
             ) : (
-              <p className="mt-3 text-sm text-muted">No video yet. Making one takes a minute or two.</p>
+              <p className="mt-4 rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+                No video yet. Making one takes a minute or two.
+              </p>
             )}
-            {clip.error && <p className="mt-2 text-sm text-red-600">{clip.error}</p>}
-            {clip.interim && <p className="mt-2 text-sm italic text-muted">Hearing: {clip.interim}</p>}
-            {clip.reading && <p className="mt-2 text-sm font-medium text-ink">{clip.reading}</p>}
-            <div className="mt-3 flex gap-2">
-              <button type="button" className={btnSoft} disabled={clip.rendering} onClick={() => void render(phrase.text)}>
-                {clip.rendering ? "Making…" : clip.videoId ? "Make it again" : "Make the video"}
-              </button>
+            {clip.error && <p className="mt-3 text-sm text-red-700">{clip.error}</p>}
+            {clip.interim && <p className="mt-3 text-sm italic text-muted">Hearing: {clip.interim}</p>}
+            {clip.reading && (
+              <p className="mt-3 rounded-xl bg-mint px-4 py-2.5 text-sm font-medium text-forest">{clip.reading}</p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
               {clip.videoId && (
                 <button type="button" className={btnPrimary} onClick={() => void read(phrase.text)}>Read with IRIS</button>
               )}
+              <button type="button" className={btnSoft} disabled={clip.rendering} onClick={() => void render(phrase.text)}>
+                {clip.rendering ? "Making…" : clip.videoId ? "Make it again" : "Make the video"}
+              </button>
             </div>
           </section>
         );
       })}
+
+      <details className={`${card} p-5`} aria-label="Debug log">
+        <summary className="cursor-pointer text-sm font-medium text-ink">Debug log</summary>
+        <p className="mt-3 text-xs text-muted">
+          Override with URL params: ?rate=0.75, ?lead=1500&amp;tail=2000, ?purpose=cook, ?width=1280&amp;height=720, ?loop=3.
+        </p>
+        <p className="mt-2 font-mono text-[11px] text-muted">params: {describeParams(params)}</p>
+        <p className="font-mono text-[11px] text-muted">last run: {lastRun}</p>
+        <pre className="mt-2 max-h-64 overflow-auto p-3 text-[11px] leading-relaxed whitespace-pre-wrap break-all text-muted">
+          {logLines.length ? logLines.join(String.fromCharCode(10)) : "(no events yet)"}
+        </pre>
+        <button type="button" className={`${btnSoft} mt-3`} onClick={() => setLogLines([])}>Clear log</button>
+      </details>
     </main>
   );
 }
