@@ -148,24 +148,24 @@ export default function Translate() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-6">
-      <h1 className="text-3xl font-black">IRIS translation test</h1>
-      <p className="mt-1 text-stone-700">
+      <h1 className="text-3xl font-serif font-medium">IRIS translation test</h1>
+      <p className="mt-1 text-muted">
         Turn on the camera, press <b>Start</b>, sign, then press <b>Stop</b>. Video goes to Sign-Speak only between Start and Stop.
       </p>
-      {error && <p className="mt-3 rounded-xl bg-red-100 p-3 text-red-800">{error}</p>}
+      {error && <p className="mt-3 rounded-xl bg-[#f6e3dc] p-3 text-[#8f3b22]">{error}</p>}
 
       <div className="mt-5 grid gap-5 md:grid-cols-[3fr_2fr]">
         <div>
           <div
-            className={`relative overflow-hidden rounded-2xl border-4 bg-stone-800 ${
-              recording ? "border-red-500 shadow-[0_0_24px_#ef444488]" : "border-ink"
+            className={`relative overflow-hidden rounded-2xl border bg-[#2d2d2a] ${
+              recording ? "border-brand ring-4 ring-brand-soft/30" : "border-line"
             }`}
           >
             <video ref={videoRef} muted playsInline className="aspect-video w-full -scale-x-100 object-cover" />
             {recording && (
-              <div className="absolute top-2 left-2 rounded-full bg-red-600 px-3 py-1 text-sm font-bold text-white">● Sending to IRIS</div>
+              <div className="absolute top-2 left-2 rounded-full bg-brand px-3 py-1 text-sm font-semibold text-white">● Sending to IRIS</div>
             )}
-            {!camOn && <div className="absolute inset-0 flex items-center justify-center text-lg font-bold text-white">Camera off</div>}
+            {!camOn && <div className="absolute inset-0 flex items-center justify-center text-lg font-semibold text-white">Camera off</div>}
           </div>
           <div className="mt-3 flex flex-wrap gap-3">
             {!camOn ? (
@@ -187,17 +187,17 @@ export default function Translate() {
               </button>
             )}
           </div>
-          <p className="mt-2 text-sm text-stone-600">{statusText}</p>
+          <p className="mt-2 text-sm text-muted">{statusText}</p>
         </div>
 
         <div className="space-y-4">
           <section className={`${card} p-4`} aria-live="polite">
-            <div className="text-sm font-bold text-stone-500">LIVE</div>
-            <div className="mt-1 min-h-16 text-2xl font-bold">{interim || (recording ? "…" : "—")}</div>
+            <div className="text-xs font-medium tracking-wider text-muted">LIVE</div>
+            <div className="mt-1 min-h-16 text-2xl font-semibold">{interim || (recording ? "…" : "—")}</div>
           </section>
           <section className={`${card} p-4`}>
             <div className="flex items-center justify-between">
-              <div className="text-sm font-bold text-stone-500">FINAL TRANSLATIONS</div>
+              <div className="text-xs font-medium tracking-wider text-muted">FINAL TRANSLATIONS</div>
               {results.length > 0 && (
                 <button className="text-sm underline" onClick={() => setResults([])}>
                   Clear
@@ -205,13 +205,13 @@ export default function Translate() {
               )}
             </div>
             {results.length === 0 ? (
-              <p className="mt-2 text-stone-500">Nothing yet.</p>
+              <p className="mt-2 text-muted">Nothing yet.</p>
             ) : (
               <ol className="mt-2 space-y-3">
                 {results.map((r, i) => (
-                  <li key={results.length - i} className="border-b border-yellow-200 pb-2 last:border-0">
-                    <div className="text-xl font-bold">{r.text}</div>
-                    <div className="text-sm text-stone-500">
+                  <li key={results.length - i} className="border-b border-line pb-2 last:border-0">
+                    <div className="text-xl font-semibold">{r.text}</div>
+                    <div className="text-sm text-muted">
                       {r.confidence !== null ? `confidence ${Math.round(r.confidence * 100)}% · ` : ""}
                       {r.seconds}s
                     </div>

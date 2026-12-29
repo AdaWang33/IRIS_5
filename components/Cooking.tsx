@@ -26,6 +26,22 @@ function useStepClip(text: string | null) {
   return id && clip?.text === text ? clip.url : null;
 }
 
+/** Compact brand send button, as in the bottom-right corner of a chat box. */
+export function SendButton({ label }: { label: string }) {
+  return (
+    <button
+      type="submit"
+      aria-label={label}
+      title={label}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-paper hover:bg-forest"
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+      </svg>
+    </button>
+  );
+}
+
 export type WakeStatus = { state: "off" | "loading" | "ready" | "error"; hand: boolean; palm: boolean };
 
 export default function Cooking({
@@ -88,8 +104,8 @@ export default function Cooking({
     <div className="flex min-h-screen flex-col">
       {ringing.length > 0 && (
         <button onClick={onDismissTimers} className="timer-flash fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 text-center" role="alert">
-          <span className="text-[18vw] leading-none font-black">TIME!</span>
-          <span className="text-4xl font-extrabold">{ringing.map((t) => t.label).join(", ")}</span>
+          <span className="text-[18vw] leading-tight font-serif font-medium">TIME!</span>
+          <span className="text-4xl font-semibold">{ringing.map((t) => t.label).join(", ")}</span>
           <span className="text-xl">Sign STOP TIMER, or tap anywhere</span>
         </button>
       )}
@@ -97,33 +113,33 @@ export default function Cooking({
       {/* Ask mode: full-screen signing avatar answers the question. */}
       {askOpen && (
         <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-cream p-4" aria-live="polite">
-          <div className="text-lg font-bold text-gold">You asked</div>
-          <div className="max-w-3xl text-center text-3xl font-extrabold">&ldquo;{state.answer?.question ?? state.heard?.text ?? state.caption}&rdquo;</div>
-          <div className="w-full max-w-2xl overflow-hidden rounded-[2rem] bg-[#FEF3C7] shadow-[0_8px_30px_#a1620733] ring-8 ring-butter">
+          <div className="text-sm font-medium tracking-wide text-gold uppercase">You asked</div>
+          <div className="max-w-3xl text-center font-serif text-3xl italic">&ldquo;{state.answer?.question ?? state.heard?.text ?? state.caption}&rdquo;</div>
+          <div className="w-full max-w-2xl overflow-hidden rounded-3xl border border-line bg-mint shadow-soft">
             {/* contain, not cover: cropping cuts off the signer's hands */}
             <video ref={avatarRef} autoPlay playsInline muted className="max-h-[55vh] w-full object-contain" />
           </div>
-          <div className="max-w-3xl text-center text-4xl leading-tight font-black">{state.mode === "thinking" ? "Thinking…" : state.answer?.text}</div>
+          <div className="max-w-3xl text-center text-4xl leading-tight font-serif font-medium">{state.mode === "thinking" ? "Thinking…" : state.answer?.text}</div>
           <button onClick={onCloseAnswer} className={`${btnSoft} text-lg`}>
             Back to the recipe
           </button>
         </div>
       )}
 
-      <header className="flex flex-wrap items-center gap-3 border-b-2 border-yellow-300 px-4 py-3">
-        <h1 className="min-w-0 flex-1 truncate text-2xl font-extrabold">{recipe.title}</h1>
+      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-cream/90 px-5 py-3 backdrop-blur">
+        <h1 className="min-w-0 flex-1 truncate font-serif text-2xl">{recipe.title}</h1>
         <div className="flex gap-1" aria-hidden="true">
           {recipe.steps.map((s, i) => (
             <i
               key={i}
-              className={`h-3 w-6 rounded-full sm:w-10 ${
-                i < state.step || (state.view === "ready" && i <= state.step) ? "bg-amber-500" : i === state.step && state.view !== "ready" ? "bg-amber-500 ring-2 ring-ink" : s.phase === "prep" ? "bg-yellow-200" : "bg-orange-200"
+              className={`h-1.5 w-6 rounded-full sm:w-10 ${
+                i < state.step || (state.view === "ready" && i <= state.step) ? "bg-brand" : i === state.step && state.view !== "ready" ? "bg-brand ring-4 ring-brand-soft/30" : s.phase === "prep" ? "bg-mint-hover" : "bg-line"
               }`}
             />
           ))}
         </div>
-        <div className="text-xl font-extrabold text-gold">{positionLabel(recipe, state)}</div>
-        <button onClick={onFinish} className={btnPrimary}>
+        <div className="text-sm font-medium text-gold">{positionLabel(recipe, state)}</div>
+        <button onClick={onFinish} className={btnSoft}>
           Finish cooking
         </button>
       </header>
@@ -135,12 +151,12 @@ export default function Cooking({
               {timers.map((t) => {
                 const left = remaining(t, now);
                 return (
-                  <div key={t.id} className="relative min-w-48 overflow-hidden rounded-xl bg-butter px-4 py-2">
-                    <div className="absolute inset-y-0 left-0 bg-amber-400/60" style={{ width: `${t.totalSeconds ? (left / t.totalSeconds) * 100 : 0}%` }} />
+                  <div key={t.id} className="relative min-w-48 overflow-hidden rounded-xl border border-line bg-paper px-4 py-2">
+                    <div className="absolute inset-y-0 left-0 bg-brand-soft/20" style={{ width: `${t.totalSeconds ? (left / t.totalSeconds) * 100 : 0}%` }} />
                     <div className="relative flex items-center justify-between gap-3">
                       <div>
                         <div className="text-sm">{t.label}{t.pausedRemaining !== null ? " · paused" : ""}</div>
-                        <div className="text-4xl font-black tabular-nums">{formatClock(left)}</div>
+                        <div className="text-4xl font-serif font-medium tabular-nums">{formatClock(left)}</div>
                       </div>
                       <button onClick={() => onRemoveTimer(t.id)} aria-label={`Cancel ${t.label} timer`} className="min-h-11 px-2 text-xl">
                         ✕
@@ -154,34 +170,34 @@ export default function Cooking({
 
           {state.view === "ready" ? (
             <div key="ready" className={`${card} step-enter flex flex-1 flex-col justify-center p-8`}>
-              <div className="text-xl font-extrabold text-gold">Prep done</div>
-              <p className="mt-2 text-6xl leading-none font-black">Ready to cook?</p>
+              <div className="text-base font-medium tracking-wide text-gold">Prep done</div>
+              <p className="mt-2 text-6xl leading-tight font-serif font-medium">Ready to cook?</p>
               <p className="mt-4 text-xl">
                 Next up: <b>{recipe.steps[firstCook]?.text}</b>
               </p>
-              <p className="mt-4 text-lg text-stone-600">Sign NEXT to start cooking, or BACK to the last prep step.</p>
+              <p className="mt-4 text-lg text-muted">Sign NEXT to start cooking, or BACK to the last prep step.</p>
             </div>
           ) : state.view === "ingredients" ? (
             <div key="ingr" className={`${card} step-enter flex-1 p-8`}>
-              <div className="text-xl font-extrabold text-gold">Ingredients ({recipe.servings})</div>
+              <div className="text-base font-medium tracking-wide text-gold">Ingredients ({recipe.servings})</div>
               <ul className="mt-3 list-disc space-y-1 pl-8 text-3xl">
                 {recipe.ingredients.map((i) => (
                   <li key={i}>{i}</li>
                 ))}
               </ul>
-              <p className="mt-4 text-lg text-stone-600">Sign NEXT or BACK to return to the step.</p>
+              <p className="mt-4 text-lg text-muted">Sign NEXT or BACK to return to the step.</p>
             </div>
           ) : (
             <div key={`${state.step}-${replay}`} className={`${card} step-enter flex flex-1 flex-col justify-center p-8`}>
-              <div className="text-xl font-extrabold text-gold">{positionLabel(recipe, state)}</div>
-              <p className="mt-2 text-4xl leading-tight font-black sm:text-5xl">{step.text}</p>
+              <div className="text-base font-medium tracking-wide text-gold">{positionLabel(recipe, state)}</div>
+              <p className="mt-2 text-4xl leading-tight font-serif font-medium sm:text-5xl">{step.text}</p>
               {step.timerSeconds ? (
                 <button onClick={() => onStartTimer(step.timerSeconds!)} className={`${btnSoft} mt-6 self-start text-xl`}>
                   Start {formatDuration(step.timerSeconds)} timer (or sign TIMER)
                 </button>
               ) : null}
               {state.step === recipe.steps.length - 1 && (
-                <p className="mt-6 text-2xl font-extrabold text-green-700">Last step. Sign NEXT or FINISHED when you&rsquo;re done.</p>
+                <p className="mt-6 text-2xl font-semibold text-forest">Last step. Sign NEXT or FINISHED when you&rsquo;re done.</p>
               )}
             </div>
           )}
@@ -201,26 +217,26 @@ export default function Cooking({
 
         <aside className="flex flex-col gap-3">
           <div
-            className={`relative overflow-hidden rounded-2xl border-4 bg-black text-white transition ${
-              state.mode === "listening" ? "border-green-500 shadow-[0_0_28px_#22c55e88]" : "border-ink"
+            className={`relative overflow-hidden rounded-2xl border bg-forest text-white transition ${
+              state.mode === "listening" ? "border-brand ring-4 ring-brand-soft/30" : "border-line"
             }`}
           >
             {camera}
-            {demoClip && <video key={demoClip} src={demoClip} autoPlay muted playsInline className="absolute inset-0 h-full w-full bg-black object-contain" />}
-            <div className="absolute top-2 left-2 rounded-full bg-black/70 px-3 py-1 text-sm font-bold">
+            {demoClip && <video key={demoClip} src={demoClip} autoPlay muted playsInline className="absolute inset-0 h-full w-full bg-forest object-contain" />}
+            <div className="absolute top-2 left-2 rounded-full bg-black/70 px-3 py-1 text-sm font-semibold">
               <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-red-500" />
               Camera on
             </div>
             {wakeStatus.state === "ready" && state.mode === "sleeping" && (
               <div
-                className={`absolute top-2 right-2 rounded-full px-3 py-1 text-sm font-bold ${
-                  wakeStatus.palm ? "bg-green-500 text-white" : wakeStatus.hand ? "bg-butter text-ink" : "bg-black/70 text-white"
+                className={`absolute top-2 right-2 rounded-full px-3 py-1 text-sm font-semibold ${
+                  wakeStatus.palm ? "bg-brand text-paper" : wakeStatus.hand ? "bg-paper text-ink" : "bg-black/70 text-white"
                 }`}
               >
                 {wakeStatus.palm ? "✋ Palm seen, hold it" : wakeStatus.hand ? "✋ Hand seen" : "No hand in view"}
               </div>
             )}
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-3 font-bold">
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-3 font-semibold">
               {wakeStatus.state === "error"
                 ? "The wake sign can't run on this device. Use the buttons or type."
                 : wakeStatus.state === "loading"
@@ -238,13 +254,13 @@ export default function Cooking({
           </div>
 
           <div className={`${card} min-h-24 p-4`} aria-live="polite">
-            <div className="text-sm font-bold text-stone-500">I READ</div>
-            <div className="text-2xl font-extrabold text-green-700">{state.caption || state.heard?.text || "—"}</div>
+            <div className="text-xs font-medium tracking-wider text-muted">I READ</div>
+            <div className="text-2xl font-semibold text-forest">{state.caption || state.heard?.text || "—"}</div>
           </div>
 
           <div className={`${card} min-h-24 p-4`} aria-live="polite">
-            <div className="text-sm font-bold text-stone-500">RESPONSE</div>
-            <div className="text-2xl font-extrabold">
+            <div className="text-xs font-medium tracking-wider text-muted">RESPONSE</div>
+            <div className="text-2xl font-semibold text-ink">
               {ringing.length > 0
                 ? "Time! Open palm to stop the timer"
                 : state.mode === "thinking"
@@ -252,7 +268,7 @@ export default function Cooking({
                   : state.answer?.text || state.heard?.action || "—"}
             </div>
             {timers.length > 0 && ringing.length === 0 && (
-              <div className="mt-1 text-stone-700">
+              <div className="mt-1 text-muted">
                 {timers.map((t) => `${t.label}: ${formatClock(remaining(t, now))}`).join(" · ")}
               </div>
             )}
@@ -260,7 +276,7 @@ export default function Cooking({
 
           {(demoClip || clipUrl) && (
             <div className={`${card} overflow-hidden`}>
-              <div className="px-4 pt-3 text-sm font-bold text-stone-500">{demoClip ? "YOU SIGNED" : "THIS STEP IN ASL"}</div>
+              <div className="px-4 pt-3 text-xs font-medium tracking-wider text-muted">{demoClip ? "YOU SIGNED" : "THIS STEP IN ASL"}</div>
               <video key={`${demoClip ?? clipUrl}-${replay}`} src={demoClip ?? clipUrl ?? undefined} autoPlay muted playsInline controls className="aspect-video w-full" />
             </div>
           )}
@@ -271,20 +287,20 @@ export default function Cooking({
               if (typed.trim()) onTypeCommand(typed.trim());
               setTyped("");
             }}
-            className="flex gap-2"
+            className="flex items-end gap-2 rounded-[18px] border border-line bg-paper p-2 pl-4 shadow-soft focus-within:border-brand-soft"
           >
             <input
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               placeholder="Or type a command or question"
               aria-label="Type a command or question"
-              className="min-h-11 flex-1 rounded-xl border border-yellow-500 bg-white px-3 text-base"
+              className="min-h-10 flex-1 bg-transparent text-base outline-none"
             />
-            <button className={btnSoft}>Send</button>
+            <SendButton label="Send" />
           </form>
 
           <details className={`${card} p-4`}>
-            <summary className="cursor-pointer font-bold">What can I sign?</summary>
+            <summary className="cursor-pointer font-semibold">What can I sign?</summary>
             <ul className="mt-2 space-y-1">
               <li>First, an open palm held up for a second</li>
               <li>NEXT · BACK · AGAIN · INGREDIENTS</li>

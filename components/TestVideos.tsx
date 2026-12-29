@@ -266,8 +266,8 @@ export default function TestVideos() {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
       <div>
-        <h1 className="text-2xl font-bold text-stone-800">Reference signing videos</h1>
-        <p className="mt-1 text-sm text-stone-500">
+        <h1 className="font-serif text-3xl text-ink">Reference signing videos</h1>
+        <p className="mt-1 text-sm text-muted">
           Avatar signing of known phrases, extended by duplicating frames (0.5x, 1.5s lead-in, 2s tail;
           4.8-7.4s at 720x512, 30fps). Read each with IRIS to check the recognition pipeline end to end.
           Override with URL params: ?rate=0.75, ?lead=1500&amp;tail=2000, ?purpose=cook,
@@ -276,12 +276,12 @@ export default function TestVideos() {
       </div>
       <section className={`${card} p-4`} aria-label="Debug log">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-stone-800">Debug log</h2>
+          <h2 className="text-sm font-semibold text-ink">Debug log</h2>
           <button type="button" className={btnSoft} onClick={() => setLogLines([])}>Clear log</button>
         </div>
-        <p className="mt-1 font-mono text-[11px] text-stone-500">params: {describeParams(params)}</p>
-        <p className="font-mono text-[11px] text-stone-500">last run: {lastRun}</p>
-        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-stone-100 p-2 font-mono text-[11px] leading-relaxed text-stone-700">
+        <p className="mt-1 font-mono text-[11px] text-muted">params: {describeParams(params)}</p>
+        <p className="font-mono text-[11px] text-muted">last run: {lastRun}</p>
+        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-mint p-2 font-mono text-[11px] leading-relaxed text-muted">
           {logLines.length ? logLines.join(String.fromCharCode(10)) : "(no events yet)"}
         </pre>
       </section>
@@ -289,8 +289,8 @@ export default function TestVideos() {
         const clip = clips[phrase.text] ?? {};
         return (
           <section key={phrase.text} className={`${card} p-4`}>
-            <h2 className="text-lg font-semibold text-stone-800">“{phrase.text}”</h2>
-            <p className="text-sm text-stone-500">{phrase.meaning}</p>
+            <h2 className="text-lg font-semibold text-ink">“{phrase.text}”</h2>
+            <p className="text-sm text-muted">{phrase.meaning}</p>
             {clip.videoId ? (
               <video
                 ref={(el) => { videoRefs.current[phrase.text] = el; }}
@@ -301,11 +301,11 @@ export default function TestVideos() {
                 className="mt-3 aspect-video w-full rounded-xl bg-black object-contain"
               />
             ) : (
-              <p className="mt-3 text-sm text-stone-500">No video yet. Making one takes a minute or two.</p>
+              <p className="mt-3 text-sm text-muted">No video yet. Making one takes a minute or two.</p>
             )}
             {clip.error && <p className="mt-2 text-sm text-red-600">{clip.error}</p>}
-            {clip.interim && <p className="mt-2 text-sm italic text-stone-500">Hearing: {clip.interim}</p>}
-            {clip.reading && <p className="mt-2 text-sm font-medium text-stone-800">{clip.reading}</p>}
+            {clip.interim && <p className="mt-2 text-sm italic text-muted">Hearing: {clip.interim}</p>}
+            {clip.reading && <p className="mt-2 text-sm font-medium text-ink">{clip.reading}</p>}
             <div className="mt-3 flex gap-2">
               <button type="button" className={btnSoft} disabled={clip.rendering} onClick={() => void render(phrase.text)}>
                 {clip.rendering ? "Making…" : clip.videoId ? "Make it again" : "Make the video"}
