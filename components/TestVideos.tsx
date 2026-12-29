@@ -32,6 +32,9 @@ const PHRASES = [
   { text: "Next step", meaning: "Asks for the next step of the recipe" },
   { text: "Back", meaning: "Asks to go back a step" },
   { text: "How much salt should I add?", meaning: "A free-form cooking question" },
+  { text: "5 mins", meaning: "States a duration of five minutes" },
+
+  
 ];
 
 // v2: ignore v1 ids so the committed extended local clips are not overridden
