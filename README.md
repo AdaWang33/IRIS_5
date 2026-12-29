@@ -61,3 +61,6 @@ See `.env.example`. Keys are server-side only; never commit, print or share real
 - `lib/client/` Sign-Speak WebRTC session, MediaPipe wake detector, kitchen timers
 - `lib/server/` rate limit, Sign-Speak and Claude helpers
 - `data/recipes.json` built-in recipes (prep and cook steps)
+
+<!-- deploy trigger -->
+
