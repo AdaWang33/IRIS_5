@@ -37,6 +37,7 @@ const PHRASES = [
   { text: "Set up the timer", meaning: "Asks to set up a timer" },
   { text: "Go back to previous step", meaning: "Asks to go back to the previous step" },
   { text: "Finish cooking", meaning: "Says cooking is finished" },
+  { text: "What is the capital of France?", meaning: "Off-topic question (should be refused)" },
 
   
 ];
