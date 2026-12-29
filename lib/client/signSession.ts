@@ -199,7 +199,7 @@ export class SignSession {
       case "session.created":
         if (session?.status === "active") this.admit();
         // If no waiting-room event follows, treat the session as admitted.
-        else this.admitTimer = setTimeout(() => !this.waiting && !this.closed && this.admit(), 1500); // fallback only; late session.waiting/session_waiting re-queues slr.start until session.admitted
+        else this.admitTimer = setTimeout(() => !this.waiting && !this.closed && this.admit(), 10000); // fallback only; late session.waiting/session_waiting re-queues slr.start until session.admitted
         break;
       case "session.waiting": this.admitted = false; if (this.startEvent && this.startSent) { this.startSent = false; this.queue.unshift({ event_id: `evt_${crypto.randomUUID()}`, ...this.startEvent }); this.on.raw?.({ type: "client.slr_start_requeued" }, Date.now()); }
         this.waiting = true;
