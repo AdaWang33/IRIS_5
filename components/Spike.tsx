@@ -248,12 +248,12 @@ export default function Spike() {
   return (
     <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
       <header>
-        <h1 className="text-3xl font-black">SignChef spike tests</h1>
-        <p className="mt-1 text-stone-700">
+        <h1 className="text-3xl font-serif font-medium">SignChef spike tests</h1>
+        <p className="mt-1 text-muted">
           Go/no-go numbers for the wake sign, sign commands, the live avatar and Sign Activity Detection. Keep runs short: recognition is billed by
           the minute.
         </p>
-        {error && <p className="mt-3 rounded-xl bg-red-100 p-3 text-red-800">{error}</p>}
+        {error && <p className="mt-3 rounded-xl bg-[#f6e3dc] p-3 text-[#8f3b22]">{error}</p>}
       </header>
 
       <section className={`${card} grid gap-4 p-4 md:grid-cols-2`}>
@@ -272,7 +272,7 @@ export default function Spike() {
               Stop everything
             </button>
           </div>
-          <h2 className="text-xl font-bold">A. Open-palm wake (aim: ≥18 of 20, ≤1 mis-wake)</h2>
+          <h2 className="text-xl font-semibold">A. Open-palm wake (aim: ≥18 of 20, ≤1 mis-wake)</h2>
           <p>Press the button, then show an open palm within 5 seconds. Between attempts, cook-like moves (stirring, pointing) test mis-wakes.</p>
           <button className={btnPrimary} onClick={attempt} disabled={attempting || !camOn}>
             {attempting ? "Show your palm now…" : `Attempt ${wake.attempts + 1}`}
@@ -285,7 +285,7 @@ export default function Spike() {
 
       <section className={`${card} grid gap-4 p-4 md:grid-cols-2`}>
         <div className="space-y-3">
-          <h2 className="text-xl font-bold">B. Sign commands (5 tries each)</h2>
+          <h2 className="text-xl font-semibold">B. Sign commands (5 tries each)</h2>
           <button className={btnPrimary} onClick={connect} disabled={status === "connecting" || status === "live"}>
             2. Connect live call ({status})
           </button>
@@ -311,7 +311,7 @@ export default function Spike() {
             </thead>
             <tbody>
               {tries.map((t, i) => (
-                <tr key={i} className={t.ok ? "text-green-800" : "text-red-800"}>
+                <tr key={i} className={t.ok ? "text-green-800" : "text-[#8f3b22]"}>
                   <td>{t.sign}</td>
                   <td>{t.heard || "(nothing)"}</td>
                   <td>{t.got}</td>
@@ -322,7 +322,7 @@ export default function Spike() {
           </table>
         </div>
         <div className="space-y-3">
-          <h2 className="text-xl font-bold">C. Live avatar with numbers and units</h2>
+          <h2 className="text-xl font-semibold">C. Live avatar with numbers and units</h2>
           <video ref={avatarRef} autoPlay playsInline muted className="aspect-video w-full rounded-xl bg-stone-800" />
           <select className="w-full rounded-lg border p-2" value={line} onChange={(e) => setLine(e.target.value)}>
             {AVATAR_LINES.map((l) => (
@@ -339,12 +339,12 @@ export default function Spike() {
               </li>
             ))}
           </ul>
-          <p className="text-sm text-stone-600">Ask a signer to mark whether numbers and units were signed clearly.</p>
+          <p className="text-sm text-muted">Ask a signer to mark whether numbers and units were signed clearly.</p>
         </div>
       </section>
 
       <section className={`${card} space-y-3 p-4`}>
-        <h2 className="text-xl font-bold">D. Sign Activity Detection as a wake alternative (preview feature)</h2>
+        <h2 className="text-xl font-semibold">D. Sign Activity Detection as a wake alternative (preview feature)</h2>
         <p>This closes the live call above and opens one that sends video all the time, so it costs more. Sign, rest, and sign again; we count signing/idle events and how fast they come.</p>
         <button
           className={btnPrimary}
@@ -362,7 +362,7 @@ export default function Spike() {
 
       <section className={`${card} space-y-3 p-4`}>
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold">Results</h2>
+          <h2 className="text-xl font-semibold">Results</h2>
           <button className={btnSoft} onClick={() => navigator.clipboard?.writeText(
                 JSON.stringify({ when: new Date().toISOString(), device: navigator.userAgent, ...results }, null, 2),
               )}>
@@ -371,7 +371,7 @@ export default function Spike() {
         </div>
         <pre className="max-h-72 overflow-auto rounded-lg bg-stone-900 p-3 text-xs text-yellow-100">{JSON.stringify(results, null, 2)}</pre>
         <details>
-          <summary className="cursor-pointer font-bold">Event log</summary>
+          <summary className="cursor-pointer font-semibold">Event log</summary>
           <pre className="max-h-72 overflow-auto text-xs">{log.join("\n")}</pre>
         </details>
       </section>

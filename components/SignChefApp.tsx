@@ -12,10 +12,12 @@ import { useTimers } from "@/lib/client/useTimers";
 import Home from "./Home";
 import Cooking, { type WakeStatus } from "./Cooking";
 import AvatarPicker, { AVATAR_KEY } from "./AvatarPicker";
+import Sidebar from "./Sidebar";
 import { Feedback, Finished, Inspire, Permission, RecipePage, Results, resultTitle } from "./screens";
 
 const RECIPES = recipesJson as Recipe[];
 const HISTORY_KEY = "signchef.history.v1";
+const SIDEBAR_KEY = "signchef.sidebar.v1";
 const LISTEN_MAX_MS = 10_000;
 const HANDS_DOWN_MS = 1200;
 
@@ -35,6 +37,7 @@ export default function SignChefApp() {
   const [wakeStatus, setWakeStatus] = useState<WakeStatus>({ state: "off", hand: false, palm: false });
   const [history, setHistory] = useState<History>([]);
   const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { timers, now, add, pauseLatest, resumeLatest, cancelLatest, remove, dismissDone } = useTimers();
 
   const camRef = useRef<MediaStream | null>(null);
@@ -71,6 +74,7 @@ export default function SignChefApp() {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- read saved history once after mount
       setHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]"));
       setAvatarChoice(localStorage.getItem(AVATAR_KEY));
+      setSidebarCollapsed(localStorage.getItem(SIDEBAR_KEY) === "collapsed");
     } catch {
       /* no saved history */
     }
@@ -353,161 +357,197 @@ export default function SignChefApp() {
 
   const camera = <video ref={attachVideo} autoPlay playsInline muted className="aspect-video w-full -scale-x-100 object-cover" />;
 
-  if (state.screen === "home" || !recipe) {
-    if (state.screen === "inspire") {
+  const view = (() => {
+    if (state.screen === "home" || !recipe) {
+      if (state.screen === "inspire") {
+        return (
+          <Inspire
+            recipes={RECIPES}
+            note={state.inspireNote}
+            history={history}
+            onOpen={(id) => {
+              preloadWake();
+              dispatch({ type: "openRecipe", id });
+            }}
+            onHome={() => dispatch({ type: "home" })}
+          />
+        );
+      }
       return (
-        <Inspire
+        <Home
           recipes={RECIPES}
-          note={state.inspireNote}
-          history={history}
           onOpen={(id) => {
             preloadWake();
             dispatch({ type: "openRecipe", id });
           }}
-          onHome={() => dispatch({ type: "home" })}
+          onInspire={() => dispatch({ type: "inspire" })}
+          onSearch={(text: string) => {
+            const r = findRecipe(RECIPES, text);
+            if (r) {
+              preloadWake();
+              dispatch({ type: "openRecipe", id: r.id });
+            } else dispatch({ type: "inspire", note: `I don't have "${text}" yet. These are ready to cook.` });
+          }}
         />
       );
     }
-    return (
-      <Home
-        onInspire={() => dispatch({ type: "inspire" })}
-        onSearch={(text: string) => {
-          const r = findRecipe(RECIPES, text);
-          if (r) {
-            preloadWake();
-            dispatch({ type: "openRecipe", id: r.id });
-          } else dispatch({ type: "inspire", note: `I don't have "${text}" yet. These are ready to cook.` });
-        }}
-      />
-    );
-  }
 
-  switch (state.screen) {
-    case "inspire":
-      return (
-        <Inspire recipes={RECIPES} note={state.inspireNote} history={history} onOpen={(id) => dispatch({ type: "openRecipe", id })} onHome={() => dispatch({ type: "home" })} />
-      );
-    case "recipe":
-      return <RecipePage recipe={recipe} onStart={() => dispatch({ type: "start" })} onBack={() => dispatch({ type: "inspire" })} />;
-    case "permission":
-      return (
-        <>
-          <Permission
-            error={camError}
-            busy={camBusy}
-            resuming={state.stats.startedAt > 0}
-            onAllow={startCamera}
-            onBack={() => (state.stats.startedAt > 0 ? dispatch({ type: "finish", now: Date.now() }) : dispatch({ type: "openRecipe", id: recipe.id }))}
-          >
-            <AvatarPicker
-              value={avatarChoice}
-              onChange={(id) => {
-                setAvatarChoice(id);
-                try {
-                  localStorage.setItem(AVATAR_KEY, id);
-                } catch {
-                  /* storage blocked */
-                }
-              }}
-            />
-          </Permission>
-          <div className="hidden">{camera}</div>
-        </>
-      );
-    case "cooking":
-      return (
-        <Cooking
-          recipe={recipe}
-          state={state}
-          camera={camera}
-          callStatus={callStatus}
-          wakeStatus={wakeStatus}
-          queuePosition={queuePosition}
-          avatar={avatar}
-          timers={timers}
-          now={now}
-          replay={replay}
-          onNext={() => run({ kind: "next" })}
-          onBack={() => run({ kind: "back" })}
-          onIngredients={() => run({ kind: "ingredients" })}
-          onStartTimer={(sec) => {
-            add(sec, `Step ${state.step + 1}`);
-            dispatch({ type: "heard", text: "(button)", action: `Started a ${formatClock(sec)} timer`, timer: true });
-          }}
-          onRemoveTimer={remove}
-          onDismissTimers={dismissDone}
-          onFinish={finish}
-          onCloseAnswer={() => {
-            sessRef.current?.cancelRender();
-            dispatch({ type: "answerDone" });
-          }}
-          onTypeCommand={handlePhrase}
-        />
-      );
-    case "finished":
-      return (
-        <Finished
-          recipe={recipe}
-          stepNumber={state.step + 1}
-          allDone={state.step === recipe.steps.length - 1 && state.view === "step"}
-          camera={camLive ? camera : null}
-          cameraNote={
-            state.mode === "listening"
-              ? state.caption || "Listening… sign BACK or NEXT"
-              : state.heard?.action && state.heard.text !== "(button)"
-                ? state.heard.action
-                : "Hold up an open palm, then sign BACK to keep cooking or NEXT to rate it."
-          }
-          listening={state.mode === "listening"}
-          onBack={() => dispatch({ type: camLive ? "backToCooking" : "resume" })}
-          onNext={() => dispatch({ type: "toFeedback" })}
-        />
-      );
-    case "feedback":
-      return (
-        <Feedback
-          recipe={recipe}
-          onDone={(rating) => {
-            const allDone = state.step === recipe.steps.length - 1;
-            const entry = {
-              recipe: recipe.title,
-              title: resultTitle(recipe, allDone, state.stats.timers, state.stats.questions),
-              when: new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
-            };
-            const next = [entry, ...history].slice(0, 20);
-            setHistory(next);
-            try {
-              localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-            } catch {
-              /* storage full or blocked */
+    switch (state.screen) {
+      case "inspire":
+        return (
+          <Inspire recipes={RECIPES} note={state.inspireNote} history={history} onOpen={(id) => dispatch({ type: "openRecipe", id })} onHome={() => dispatch({ type: "home" })} />
+        );
+      case "recipe":
+        return <RecipePage recipe={recipe} onStart={() => dispatch({ type: "start" })} onBack={() => dispatch({ type: "inspire" })} />;
+      case "permission":
+        return (
+          <>
+            <Permission
+              error={camError}
+              busy={camBusy}
+              resuming={state.stats.startedAt > 0}
+              onAllow={startCamera}
+              onBack={() => (state.stats.startedAt > 0 ? dispatch({ type: "finish", now: Date.now() }) : dispatch({ type: "openRecipe", id: recipe.id }))}
+            >
+              <AvatarPicker
+                value={avatarChoice}
+                onChange={(id) => {
+                  setAvatarChoice(id);
+                  try {
+                    localStorage.setItem(AVATAR_KEY, id);
+                  } catch {
+                    /* storage blocked */
+                  }
+                }}
+              />
+            </Permission>
+            <div className="hidden">{camera}</div>
+          </>
+        );
+      case "cooking":
+        return (
+          <Cooking
+            recipe={recipe}
+            state={state}
+            camera={camera}
+            callStatus={callStatus}
+            wakeStatus={wakeStatus}
+            queuePosition={queuePosition}
+            avatar={avatar}
+            timers={timers}
+            now={now}
+            replay={replay}
+            onNext={() => run({ kind: "next" })}
+            onBack={() => run({ kind: "back" })}
+            onIngredients={() => run({ kind: "ingredients" })}
+            onStartTimer={(sec) => {
+              add(sec, `Step ${state.step + 1}`);
+              dispatch({ type: "heard", text: "(button)", action: `Started a ${formatClock(sec)} timer`, timer: true });
+            }}
+            onRemoveTimer={remove}
+            onDismissTimers={dismissDone}
+            onFinish={finish}
+            onCloseAnswer={() => {
+              sessRef.current?.cancelRender();
+              dispatch({ type: "answerDone" });
+            }}
+            onTypeCommand={handlePhrase}
+          />
+        );
+      case "finished":
+        return (
+          <Finished
+            recipe={recipe}
+            stepNumber={state.step + 1}
+            allDone={state.step === recipe.steps.length - 1 && state.view === "step"}
+            camera={camLive ? camera : null}
+            cameraNote={
+              state.mode === "listening"
+                ? state.caption || "Listening… sign BACK or NEXT"
+                : state.heard?.action && state.heard.text !== "(button)"
+                  ? state.heard.action
+                  : "Hold up an open palm, then sign BACK to keep cooking or NEXT to rate it."
             }
-            dispatch({ type: "feedbackDone", rating });
-          }}
-        />
-      );
-    case "results": {
-      const allDone = state.step === recipe.steps.length - 1;
-      const secs = ((state.stats.endedAt ?? now) - state.stats.startedAt) / 1000;
-      return (
-        <Results
-          recipe={recipe}
-          title={resultTitle(recipe, allDone, state.stats.timers, state.stats.questions)}
-          stats={[
-            ["Time", formatClock(secs)],
-            ["Steps", `${state.step + 1}/${recipe.steps.length}`],
-            ["Timers", state.stats.timers],
-            ["Questions", state.stats.questions],
-          ]}
-          rating={state.rating}
-          onHome={() => dispatch({ type: "home" })}
-          onAgain={() => {
-            dispatch({ type: "home" });
-            dispatch({ type: "openRecipe", id: recipe.id });
-          }}
-        />
-      );
+            listening={state.mode === "listening"}
+            onBack={() => dispatch({ type: camLive ? "backToCooking" : "resume" })}
+            onNext={() => dispatch({ type: "toFeedback" })}
+          />
+        );
+      case "feedback":
+        return (
+          <Feedback
+            recipe={recipe}
+            onDone={(rating) => {
+              const allDone = state.step === recipe.steps.length - 1;
+              const entry = {
+                recipe: recipe.title,
+                title: resultTitle(recipe, allDone, state.stats.timers, state.stats.questions),
+                when: new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
+              };
+              const next = [entry, ...history].slice(0, 20);
+              setHistory(next);
+              try {
+                localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+              } catch {
+                /* storage full or blocked */
+              }
+              dispatch({ type: "feedbackDone", rating });
+            }}
+          />
+        );
+      case "results": {
+        const allDone = state.step === recipe.steps.length - 1;
+        const secs = ((state.stats.endedAt ?? now) - state.stats.startedAt) / 1000;
+        return (
+          <Results
+            recipe={recipe}
+            title={resultTitle(recipe, allDone, state.stats.timers, state.stats.questions)}
+            stats={[
+              ["Time", formatClock(secs)],
+              ["Steps", `${state.step + 1}/${recipe.steps.length}`],
+              ["Timers", state.stats.timers],
+              ["Questions", state.stats.questions],
+            ]}
+            rating={state.rating}
+            onHome={() => dispatch({ type: "home" })}
+            onAgain={() => {
+              dispatch({ type: "home" });
+              dispatch({ type: "openRecipe", id: recipe.id });
+            }}
+          />
+        );
+      }
+      default:
+        return null;
     }
-    default:
-      return null;
-  }
+  })();
+
+  // The sidebar frames the browsing screens; the camera and cooking screens stay full width.
+  const withSidebar = state.screen === "home" || state.screen === "inspire" || state.screen === "recipe" || state.screen === "feedback" || state.screen === "results" || !recipe;
+  if (!withSidebar) return view;
+  return (
+    <Sidebar
+      recent={history}
+      collapsed={sidebarCollapsed}
+      onToggle={() => {
+        setSidebarCollapsed((c) => {
+          try {
+            localStorage.setItem(SIDEBAR_KEY, c ? "open" : "collapsed");
+          } catch {
+            /* storage blocked */
+          }
+          return !c;
+        });
+      }}
+      onHome={() => dispatch({ type: "home" })}
+      onRecipes={() => dispatch({ type: "inspire" })}
+      onRecent={(title) => {
+        const r = RECIPES.find((x) => x.title === title);
+        if (r) dispatch({ type: "openRecipe", id: r.id });
+        else dispatch({ type: "inspire" });
+      }}
+    >
+      {view}
+    </Sidebar>
+  );
 }
