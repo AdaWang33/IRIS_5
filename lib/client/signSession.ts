@@ -33,7 +33,7 @@ export class SignSession {
   private callUrl: string | null = null;
   private secret: string | null = null;
   private admitted = false;
-  private waiting = false;
+  private waiting = false; private startEvent: Ev | null = null; private startSent = false; private admitTimer: ReturnType<typeof setTimeout> | null = null; private mintAttempt = 0;
   private queue: Ev[] = [];
   private renderOpen = 0;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -62,7 +62,7 @@ export class SignSession {
       this.opts = {};
       return this.connect();
     }
-    if (!mint.ok) {
+    if (!mint.ok) { if (mint.status === 429 && this.mintAttempt < 3 && !this.closed) { const delay = [15000, 30000, 60000][this.mintAttempt++]; this.on.status?.("waiting", { message: `Queued — retrying in ${delay / 1000}s (429)` }); this.on.raw?.({ type: "client.retry_429", delay_ms: delay }, Date.now()); await new Promise((r) => setTimeout(r, delay)); if (this.closed) throw new Error("session closed while queued"); return this.connect(); }
       const msg =
         mint.status === 429
           ? "Too many camera sessions from this network. Try again in a while."
@@ -109,11 +109,11 @@ export class SignSession {
     });
     if (!answer.ok) {
       const err = await answer.json().catch(() => null);
-      throw new Error(err?.error?.message ?? `Sign-Speak refused the call (${answer.status})`);
+      this.close(); throw new Error(err?.error?.message ?? `Sign-Speak refused the call (${answer.status})`);
     }
     const loc = answer.headers.get("Location");
     if (loc) this.callUrl = new URL(loc, "https://api.sign-speak.com/v1/realtime/calls").toString();
-    await pc.setRemoteDescription({ type: "answer", sdp: await answer.text() });
+    try { await pc.setRemoteDescription({ type: "answer", sdp: await answer.text() }); } catch (e) { this.close(); throw e; }
   }
 
   /** Send camera frames to Sign-Speak (true) or black frames (false). */
@@ -141,37 +141,37 @@ export class SignSession {
 
   close() {
     if (this.closed) return;
-    this.closed = true;
+    this.closed = true; if (this.admitTimer) clearTimeout(this.admitTimer); this.queue = []; if (this.admitted && this.startSent && this.dc?.readyState === "open") { try { this.dc.send(JSON.stringify({ event_id: `evt_${crypto.randomUUID()}`, type: "slr.stop" })); } catch {} } this.startEvent = null; this.startSent = false; this.admitted = false; this.waiting = false;
     if (this.idleTimer) clearTimeout(this.idleTimer);
     try {
-      this.dc?.close();
-      this.pc?.close();
+      if (this.dc) { this.dc.onmessage = null; this.dc.onopen = null; this.dc.onclose = null; } this.dc?.close();
+      if (this.pc) { this.pc.onconnectionstatechange = null; this.pc.ontrack = null; } this.pc?.close();
     } catch {
       /* already closed */
     }
     if (this.callUrl && this.secret) {
-      fetch(this.callUrl, { method: "DELETE", headers: { Authorization: `Bearer ${this.secret}` } }).catch(() => {});
+      fetch(this.callUrl, { method: "DELETE", keepalive: true, headers: { Authorization: `Bearer ${this.secret}` } }).catch(() => {});
     }
     this.on.status?.("ended");
   }
 
-  private send(ev: Ev) {
+  private send(ev: Ev) { if (ev.type === "slr.start") { this.startEvent = ev; this.startSent = false; } if (ev.type === "slr.stop") { this.startEvent = null; this.startSent = false; }
     const full = { event_id: `evt_${crypto.randomUUID()}`, ...ev };
     // Events sent before the waiting room admits us are errors, so hold them.
     if (!this.admitted || this.dc?.readyState !== "open") {
       this.queue.push(full);
       return;
     }
-    this.dc.send(JSON.stringify(full));
+    this.dc.send(JSON.stringify(full)); if (ev.type === "slr.start") this.startSent = true;
   }
 
   private flush() {
     const q = this.queue;
     this.queue = [];
-    for (const ev of q) this.dc?.send(JSON.stringify(ev));
+    for (const ev of q) { this.dc?.send(JSON.stringify(ev)); if (ev.type === "slr.start") this.startSent = true; }
   }
 
-  private admit() {
+  private admit() { if (this.closed) return; this.waiting = false; if (this.admitTimer) { clearTimeout(this.admitTimer); this.admitTimer = null; }
     if (this.admitted) return;
     this.admitted = true;
     this.on.status?.("live");
@@ -199,9 +199,9 @@ export class SignSession {
       case "session.created":
         if (session?.status === "active") this.admit();
         // If no waiting-room event follows, treat the session as admitted.
-        else setTimeout(() => !this.waiting && this.admit(), 1500);
+        else this.admitTimer = setTimeout(() => !this.waiting && !this.closed && this.admit(), 1500); // fallback only; late session.waiting/session_waiting re-queues slr.start until session.admitted
         break;
-      case "session.waiting":
+      case "session.waiting": this.admitted = false; if (this.startEvent && this.startSent) { this.startSent = false; this.queue.unshift({ event_id: `evt_${crypto.randomUUID()}`, ...this.startEvent }); this.on.raw?.({ type: "client.slr_start_requeued" }, Date.now()); }
         this.waiting = true;
         this.on.status?.("waiting", { queuePosition: (ev.queue_position as number | null) ?? null });
         break;
@@ -230,7 +230,7 @@ export class SignSession {
         // The next sentence usually starts right away; call it idle after a short gap.
         if (this.renderOpen === 0) this.armIdle(1200);
         break;
-      case "error": {
+      case "error": { if (String(ev.error?.code ?? ev.code ?? "").includes("session_waiting") || String(ev.error?.message ?? ev.message ?? "").includes("session_waiting")) { this.waiting = true; this.admitted = false; if (this.startEvent && this.startSent) { this.startSent = false; this.queue.unshift({ event_id: `evt_${crypto.randomUUID()}`, ...this.startEvent }); } this.on.status?.("waiting", { message: "Queued for a Sign-Speak slot (session_waiting) — will start on admission" }); this.on.raw?.({ type: "client.session_waiting_queued" }, Date.now()); break; }
         const err = (ev.error ?? ev) as { message?: string; fatal?: boolean };
         if (err.fatal || ev.fatal) this.on.status?.("error", { message: err.message ?? "Sign-Speak error" });
         break;
