@@ -244,6 +244,8 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
         { text: "How much salt should I add?", clip: "/test-videos/how-much-salt.mp4", ms: 7500 },
         { text: "Set up the timer", clip: "/test-videos/setup-timer.mp4", ms: 6500 },
         { text: "5 mins", clip: "/test-videos/5-mins.mp4", ms: 5700 },
+        { text: "Go back to previous step", clip: "/test-videos/go-back.mp4", ms: 7400 },
+        { text: "Finish cooking", clip: "/test-videos/finish-cooking.mp4", ms: 5700 },
       ];
       const item = seq[demoIdxRef.current];
       if (!item) return;
@@ -263,6 +265,8 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
         }
         else if (item.text === "Set up the timer") dispatch({ type: "heard", text: item.text, action: "How long should I set the timer?" });
         else if (item.text === "5 mins") { dispatch({ type: "heard", text: item.text, action: "Started a 0:10 timer", command: true, timer: true }); add(10, `Step ${stateRef.current.step + 1}`); }
+        else if (item.text === "Go back to previous step") { dispatch({ type: "heard", text: item.text, action: "Back to previous step", command: true }); run({ kind: "back" }); }
+        else if (item.text === "Finish cooking") { dispatch({ type: "heard", text: item.text, action: "Finished cooking", command: true }); finishRef.current(); }
       }, item.ms);
       return;
     }

@@ -34,6 +34,9 @@ const PHRASES = [
   { text: "Back", meaning: "Asks to go back a step" },
   { text: "How much salt should I add?", meaning: "A free-form cooking question" },
   { text: "5 mins", meaning: "States a duration of five minutes" },
+  { text: "Set up the timer", meaning: "Asks to set up a timer" },
+  { text: "Go back to previous step", meaning: "Asks to go back to the previous step" },
+  { text: "Finish cooking", meaning: "Says cooking is finished" },
 
   
 ];

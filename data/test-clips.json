@@ -2,5 +2,8 @@
   "Next step": "/test-videos/next-step.mp4",
   "Back": "/test-videos/back.mp4",
   "How much salt should I add?": "/test-videos/how-much-salt.mp4",
-  "5 mins": "/test-videos/5-mins.mp4"
+  "5 mins": "/test-videos/5-mins.mp4",
+  "Go back to previous step": "/test-videos/go-back.mp4",
+  "Finish cooking": "/test-videos/finish-cooking.mp4",
+  "Set up the timer": "/test-videos/setup-timer.mp4"
 }
