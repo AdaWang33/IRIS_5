@@ -4,12 +4,12 @@ import type { Recipe } from "./recipe";
  * The SignChef session state machine. Every screen and every teammate codes
  * against these states and actions. Pure functions, so they are unit tested.
  *
- * Screens: home → inspire → recipe → permission → cooking → finished → feedback → results → home
+ * Screens: home → inspire → recipe → permission → cooking → finished → results → home
  * While cooking, `mode` is: sleeping (camera on, nothing sent) → listening (after the wake sign,
  * video sent to Sign-Speak) → thinking (asking Claude) → asking (full-screen avatar answer) → sleeping.
  */
 
-export type Screen = "home" | "inspire" | "recipe" | "permission" | "cooking" | "finished" | "feedback" | "results";
+export type Screen = "home" | "inspire" | "recipe" | "permission" | "cooking" | "finished" | "results";
 export type Mode = "sleeping" | "listening" | "thinking" | "asking";
 /** What the cooking screen shows: a step, the "ready to cook?" break between phases, or the ingredients. */
 export type View = "step" | "ready" | "ingredients";
@@ -27,7 +27,6 @@ export type State = {
   heard: { text: string; action: string } | null;
   answer: { question: string; text: string } | null;
   stats: Stats;
-  rating: { experience: number; recipe: number; comment: string } | null;
   /** Note shown on the inspiration page, e.g. when a search found nothing. */
   inspireNote: string | null;
 };
@@ -46,8 +45,7 @@ export type Action =
   | { type: "resume" }
   /** BACK from Congratulations while the camera is still on: straight back to the last step. */
   | { type: "backToCooking" }
-  | { type: "toFeedback" }
-  | { type: "feedbackDone"; rating: State["rating"] }
+  | { type: "toResults" }
   | { type: "wake" }
   | { type: "caption"; text: string }
   | { type: "sleep" }
@@ -66,7 +64,6 @@ export const initialState: State = {
   heard: null,
   answer: null,
   stats: { startedAt: 0, endedAt: null, timers: 0, questions: 0, commands: 0 },
-  rating: null,
   inspireNote: null,
 };
 
@@ -124,10 +121,8 @@ export function reducer(s: State, a: Action): State {
       return s.screen === "finished"
         ? { ...s, screen: "cooking", mode: "sleeping", caption: "", stats: { ...s.stats, endedAt: null } }
         : s;
-    case "toFeedback":
-      return { ...s, screen: "feedback" };
-    case "feedbackDone":
-      return { ...s, screen: "results", rating: a.rating };
+    case "toResults":
+      return s.screen === "finished" ? { ...s, screen: "results" } : s;
 
     case "wake":
       return (s.screen === "cooking" || s.screen === "finished") && s.mode === "sleeping" ? { ...s, mode: "listening", caption: "" } : s;

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import type { Recipe } from "@/lib/recipe";
 import RecipeArt from "./RecipeArt";
 
@@ -207,107 +206,15 @@ export function Finished({
       <h1 className="mt-1 font-serif text-5xl leading-tight sm:text-6xl">Congratulations! You made it!</h1>
       <div className="mt-6 flex flex-wrap gap-3">
         <button onClick={onNext} className={`${btnPrimary} px-6 text-lg`}>
-          Next: rate it →
+          See my results →
         </button>
         <button onClick={onBack} className={btnSoft}>
           ← Back, I&rsquo;m not done
         </button>
       </div>
       <p className="mt-3 text-muted">
-        {camera ? "The camera turns off when you go on to rating." : "Back turns the camera on again."}
+        {camera ? "The camera turns off when you go on to your results." : "Back turns the camera on again."}
       </p>
-    </main>
-  );
-}
-
-/* ---------- Feedback ---------- */
-
-function Stars({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
-  return (
-    <fieldset className="mt-5">
-      <legend className="text-lg font-semibold">{label}</legend>
-      <div className="mt-1 flex gap-1">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            aria-label={`${n} star${n > 1 ? "s" : ""}`}
-            aria-pressed={n === value}
-            onClick={() => onChange(n)}
-            className={`min-h-14 px-1 text-5xl leading-none ${n <= value ? "text-brand" : "text-line"}`}
-          >
-            ★
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-export function Feedback({
-  recipe,
-  onDone,
-}: {
-  recipe: Recipe;
-  onDone: (r: { experience: number; recipe: number; comment: string } | null) => void;
-}) {
-  const [experience, setExperience] = useState(0);
-  const [recipeStars, setRecipeStars] = useState(0);
-  const [comment, setComment] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!experience) return setError("Pick 1 to 5 stars for how cooking with SignChef went.");
-    setSaving(true);
-    setError(null);
-    const rating = { experience, recipe: recipeStars, comment: comment.trim() };
-    const res = await fetch("/api/feedback", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        experience_rating: experience,
-        recipe_rating: recipeStars || null,
-        recipe_id: recipe.id,
-        comment: rating.comment || null,
-      }),
-    }).catch(() => null);
-    setSaving(false);
-    if (!res?.ok) {
-      setError("Couldn't save your feedback right now. You can skip.");
-      return;
-    }
-    onDone(rating);
-  };
-
-  return (
-    <main className="mx-auto max-w-[720px] px-6 pt-8 pb-12 md:pt-12">
-      <h1 className="font-serif text-4xl leading-tight">How did it go?</h1>
-      <form onSubmit={submit}>
-        <Stars label="How did you like cooking with SignChef?" value={experience} onChange={setExperience} />
-        <Stars label={`How did you like the ${recipe.title.toLowerCase()} recipe?`} value={recipeStars} onChange={setRecipeStars} />
-        <label htmlFor="fb-comment" className="mt-5 block text-lg font-semibold">
-          Anything to tell us? (optional)
-        </label>
-        <textarea
-          id="fb-comment"
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          rows={3}
-          maxLength={2000}
-          className="mt-1 w-full rounded-2xl border border-line bg-paper p-3 text-base shadow-soft outline-none focus:border-brand-soft"
-        />
-        {error && <p className="mt-3 text-[#8f3b22]">{error}</p>}
-        <div className="mt-5 flex flex-wrap gap-3">
-          <button disabled={saving} className={`${btnPrimary} px-6 text-lg`}>
-            {saving ? "Saving…" : "See my results"}
-          </button>
-          <button type="button" onClick={() => onDone(null)} className={btnSoft}>
-            Skip
-          </button>
-        </div>
-      </form>
     </main>
   );
 }
@@ -325,14 +232,12 @@ export function Results({
   recipe,
   title,
   stats,
-  rating,
   onHome,
   onAgain,
 }: {
   recipe: Recipe;
   title: string;
   stats: [string, string | number][];
-  rating: { experience: number; recipe: number; comment: string } | null;
   onHome: () => void;
   onAgain: () => void;
 }) {
@@ -351,18 +256,6 @@ export function Results({
           ))}
         </div>
       </section>
-      {rating && (
-        <p className={`${card} mt-4 p-4 text-lg`}>
-          Thanks! You gave SignChef <b className="text-brand">{"★".repeat(rating.experience)}</b>
-          {rating.recipe ? (
-            <>
-              {" "}
-              and the recipe <b className="text-brand">{"★".repeat(rating.recipe)}</b>
-            </>
-          ) : null}
-          .
-        </p>
-      )}
       <div className="mt-5 flex flex-wrap gap-3">
         <button onClick={onHome} className={`${btnPrimary} px-6 text-lg`}>
           Cook something else
