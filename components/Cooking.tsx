@@ -256,7 +256,22 @@ export default function Cooking({
           <div className={`${card} min-h-24 p-4`} aria-live="polite">
             <div className="text-xs font-medium tracking-wider text-muted">I READ</div>
             <div className="text-2xl font-semibold text-forest">{state.caption || state.heard?.text || "—"}</div>
-            {state.heard && !state.caption && <div className="text-muted">→ {state.heard.action}</div>}
+          </div>
+
+          <div className={`${card} min-h-24 p-4`} aria-live="polite">
+            <div className="text-xs font-medium tracking-wider text-muted">RESPONSE</div>
+            <div className="text-2xl font-semibold text-ink">
+              {ringing.length > 0
+                ? "Time! Open palm to stop the timer"
+                : state.mode === "thinking"
+                  ? "Thinking…"
+                  : state.answer?.text || state.heard?.action || "—"}
+            </div>
+            {timers.length > 0 && ringing.length === 0 && (
+              <div className="mt-1 text-muted">
+                {timers.map((t) => `${t.label}: ${formatClock(remaining(t, now))}`).join(" · ")}
+              </div>
+            )}
           </div>
 
           {(demoClip || clipUrl) && (
