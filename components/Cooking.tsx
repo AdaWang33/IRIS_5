@@ -37,6 +37,7 @@ export default function Cooking({
   queuePosition,
   avatar,
   timers,
+  demoClip,
   now,
   replay,
   onNext,
@@ -57,6 +58,7 @@ export default function Cooking({
   queuePosition: number | null;
   avatar: MediaStream | null;
   timers: KitchenTimer[];
+  demoClip?: string | null;
   now: number;
   replay: number;
   onNext: () => void;
@@ -204,6 +206,7 @@ export default function Cooking({
             }`}
           >
             {camera}
+            {demoClip && <video key={demoClip} src={demoClip} autoPlay muted playsInline className="absolute inset-0 h-full w-full bg-black object-contain" />}
             <div className="absolute top-2 left-2 rounded-full bg-black/70 px-3 py-1 text-sm font-bold">
               <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-red-500" />
               Camera on
@@ -240,10 +243,10 @@ export default function Cooking({
             {state.heard && !state.caption && <div className="text-stone-700">→ {state.heard.action}</div>}
           </div>
 
-          {clipUrl && (
+          {(demoClip || clipUrl) && (
             <div className={`${card} overflow-hidden`}>
-              <div className="px-4 pt-3 text-sm font-bold text-stone-500">THIS STEP IN ASL</div>
-              <video key={`${clipUrl}-${replay}`} src={clipUrl} autoPlay muted playsInline controls className="aspect-video w-full" />
+              <div className="px-4 pt-3 text-sm font-bold text-stone-500">{demoClip ? "YOU SIGNED" : "THIS STEP IN ASL"}</div>
+              <video key={`${demoClip ?? clipUrl}-${replay}`} src={demoClip ?? clipUrl ?? undefined} autoPlay muted playsInline controls className="aspect-video w-full" />
             </div>
           )}
 
