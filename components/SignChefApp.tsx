@@ -23,7 +23,7 @@ const HANDS_DOWN_MS = 1200;
 
 type History = { recipe: string; title: string; when: string }[];
 
-export default function SignChefApp() {
+export default function SignChefApp({ demo = false }: { demo?: boolean }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const recipe = RECIPES.find((r) => r.id === state.recipeId) ?? null;
 
@@ -38,6 +38,9 @@ export default function SignChefApp() {
   const [history, setHistory] = useState<History>([]);
   const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [demoClip, setDemoClip] = useState<string | null>(null);
+  const demoIdxRef = useRef(0);
+  const demoBusyRef = useRef(false);
   const { timers, now, add, pauseLatest, resumeLatest, cancelLatest, remove, dismissDone } = useTimers();
 
   const camRef = useRef<MediaStream | null>(null);
@@ -235,6 +238,39 @@ export default function SignChefApp() {
 
   /** The wake sign: start sending video and reading signs until the hands drop. */
   const onWake = useCallback(() => {
+    if (demo) {
+      const s0 = stateRef.current;
+      if ((s0.screen !== "cooking" && s0.screen !== "finished") || demoBusyRef.current) return;
+      if (timers.some((t) => t.done)) { dismissDone(); return; }
+      if (timers.some((t) => !t.done)) { dispatch({ type: "heard", text: "✋", action: "Timer is still running." }); return; }
+      const seq = [
+        { text: "Next", clip: "/test-videos/next-step.mp4", ms: 5800 },
+        { text: "How much salt should I add?", clip: "/test-videos/how-much-salt.mp4", ms: 7500 },
+        { text: "Set up the timer", clip: "/test-videos/setup-timer.mp4", ms: 6500 },
+        { text: "5 mins", clip: "/test-videos/5-mins.mp4", ms: 5700 },
+      ];
+      const item = seq[demoIdxRef.current];
+      if (!item) return;
+      demoBusyRef.current = true;
+      setDemoClip(item.clip);
+      dispatch({ type: "wake" });
+      dispatch({ type: "caption", text: item.text });
+      setTimeout(() => {
+        setDemoClip(null);
+        demoBusyRef.current = false;
+        demoIdxRef.current += 1;
+        const r = RECIPES.find((x) => x.id === stateRef.current.recipeId);
+        if (item.text === "Next") { dispatch({ type: "heard", text: item.text, action: "Next step", command: true }); run({ kind: "next" }); }
+        else if (item.text.startsWith("How much salt")) {
+          const salt = r?.ingredients.find((i) => /salt/i.test(i)) ?? "salt to taste";
+          dispatch({ type: "answer", question: item.text, text: `Add ${salt}.` });
+          setTimeout(() => stateRef.current.mode === "asking" && dispatch({ type: "answerDone" }), 6000);
+        }
+        else if (item.text === "Set up the timer") dispatch({ type: "heard", text: item.text, action: "How long? Sign TIMER with a time, like TIMER 5 MINUTES." });
+        else if (item.text === "5 mins") { dispatch({ type: "heard", text: item.text, action: "Started a 0:10 timer", command: true, timer: true }); add(10, `Step ${stateRef.current.step + 1}`); }
+      }, item.ms);
+      return;
+    }
     const s = stateRef.current;
     const sess = sessRef.current;
     if ((s.screen !== "cooking" && s.screen !== "finished") || s.mode !== "sleeping") return;
@@ -265,7 +301,7 @@ export default function SignChefApp() {
       }
     }, 150);
     listenRef.current = { since, timer };
-  }, [endListening]);
+  }, [demo, timers, dismissDone, run, add, endListening]);
 
   const startCamera = useCallback(async () => {
     setCamError(null);
@@ -298,12 +334,13 @@ export default function SignChefApp() {
             const palm = f.gesture === "Open_Palm" && f.score >= 0.5;
             setWakeStatus((p) => (p.state === "ready" && p.hand === hand && p.palm === palm ? p : { state: "ready", hand, palm }));
           },
-          { onError: () => setWakeStatus({ state: "error", hand: false, palm: false }) },
+          { onError: () => setWakeStatus({ state: "error", hand: false, palm: false }), ...(demo ? { holdMs: 300, minScore: 0.45, cooldownMs: 3500 } : {}) },
         );
         wakeRef.current = w;
         w.start().catch(() => setWakeStatus({ state: "error", hand: false, palm: false }));
       }
 
+      if (demo) { setCall("live"); return; }
       setCall("connecting");
       const sess = new SignSession("cook", cam, {
         status: (st, info) => {
@@ -331,7 +368,7 @@ export default function SignChefApp() {
     } finally {
       setCamBusy(false);
     }
-  }, [endListening, handlePhrase, stopCamera]);
+  }, [demo, endListening, handlePhrase, stopCamera]);
 
   useEffect(() => {
     onWakeRef.current = onWake;
@@ -435,6 +472,7 @@ export default function SignChefApp() {
             queuePosition={queuePosition}
             avatar={avatar}
             timers={timers}
+          demoClip={demoClip}
             now={now}
             replay={replay}
             onNext={() => run({ kind: "next" })}
