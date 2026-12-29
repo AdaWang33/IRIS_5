@@ -230,7 +230,7 @@ export class SignSession {
         // The next sentence usually starts right away; call it idle after a short gap.
         if (this.renderOpen === 0) this.armIdle(1200);
         break;
-      case "error": { if (String(ev.error?.code ?? ev.code ?? "").includes("session_waiting") || String(ev.error?.message ?? ev.message ?? "").includes("session_waiting")) { this.waiting = true; this.admitted = false; if (this.startEvent && this.startSent) { this.startSent = false; this.queue.unshift({ event_id: `evt_${crypto.randomUUID()}`, ...this.startEvent }); } this.on.status?.("waiting", { message: "Queued for a Sign-Speak slot (session_waiting) — will start on admission" }); this.on.raw?.({ type: "client.session_waiting_queued" }, Date.now()); break; }
+      case "error": { if (String((ev.error as { code?: string; message?: string } | undefined)?.code ?? ev.code ?? "").includes("session_waiting") || String((ev.error as { code?: string; message?: string } | undefined)?.message ?? ev.message ?? "").includes("session_waiting")) { this.waiting = true; this.admitted = false; if (this.startEvent && this.startSent) { this.startSent = false; this.queue.unshift({ event_id: `evt_${crypto.randomUUID()}`, ...this.startEvent }); } this.on.status?.("waiting", { message: "Queued for a Sign-Speak slot (session_waiting) — will start on admission" }); this.on.raw?.({ type: "client.session_waiting_queued" }, Date.now()); break; }
         const err = (ev.error ?? ev) as { message?: string; fatal?: boolean };
         if (err.fatal || ev.fatal) this.on.status?.("error", { message: err.message ?? "Sign-Speak error" });
         break;
