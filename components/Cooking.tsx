@@ -260,7 +260,7 @@ export default function Cooking({
 
           <div className={`${card} min-h-24 p-4`} aria-live="polite">
             <div className="text-xs font-medium tracking-wider text-muted">RESPONSE</div>
-            <div className="text-2xl font-semibold text-ink">
+            <div className={`text-2xl font-semibold ${ringing.length > 0 ? "text-alert" : "text-ink"}`}>
               {ringing.length > 0
                 ? "Time! Open palm to stop the timer"
                 : timers.length > 0
