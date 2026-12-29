@@ -1,27 +1,27 @@
 @import "tailwindcss";
 
-/* Warm editorial minimalism: parchment surfaces, charcoal text, one terracotta accent. */
+/* Green and cream: brand green for actions, deep forest for dark sections, mint for soft panels. */
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-newsreader), Georgia, serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 
-  --color-cream: #f4f3ee; /* page background */
-  --color-sand: #efece6; /* sidebar, soft surfaces */
-  --color-sand-hover: #e5e2dc;
-  --color-paper: #fcfbf9; /* cards and inputs */
-  --color-line: #e5e4df; /* 1px borders */
-  --color-ink: #1a1915; /* primary text */
-  --color-muted: #6b6a65; /* secondary text */
-  --color-terracotta: #c96442; /* primary buttons, active states */
-  --color-terracotta-soft: #d97757;
-  --color-terracotta-deep: #a8502f; /* accent text small enough to need more contrast */
-  --color-code: #f2f0ea;
+  --color-cream: #f5f1eb; /* warm oatmeal page background */
+  --color-mint: #d4e9e2; /* soft panels and banners */
+  --color-mint-hover: #c2ded4;
+  --color-paper: #ffffff; /* cards and inputs */
+  --color-line: #e3ded6; /* 1px borders */
+  --color-ink: rgb(0 0 0 / 0.87); /* headings and primary text */
+  --color-muted: #4a4a4a; /* body copy and secondary text */
+  --color-brand: #00754a; /* primary buttons, active states, highlights */
+  --color-brand-soft: #4fa383; /* focus borders and rings */
+  --color-forest: #1e3932; /* dark sections and button hover */
+  --color-code: #efeae2;
 
   /* Older names still used in a few places. */
-  --color-butter: #efece6;
-  --color-sun: #d97757;
-  --color-gold: #a8502f;
+  --color-butter: #d4e9e2;
+  --color-sun: #00754a;
+  --color-gold: #1e3932;
 
   --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.04);
 }
@@ -60,25 +60,25 @@ pre {
 
 /* Visual timer alarm: alternating high-contrast flash instead of a sound. */
 @keyframes timer-flash {
-  0%, 49% { background: #c96442; color: #fcfbf9; }
-  50%, 100% { background: #1a1915; color: #f4f3ee; }
+  0%, 49% { background: #00754a; color: #ffffff; }
+  50%, 100% { background: #1e3932; color: #f5f1eb; }
 }
 .timer-flash { animation: timer-flash 0.8s steps(1) infinite; }
 
 /* A new step fades in, so a glance from across the kitchen shows it changed. */
 @keyframes step-enter {
-  from { opacity: 0; transform: translateY(10px); box-shadow: 0 0 0 4px #d9775755; }
+  from { opacity: 0; transform: translateY(10px); box-shadow: 0 0 0 4px #00754a40; }
   to { opacity: 1; transform: none; }
 }
 .step-enter { animation: step-enter 0.4s ease-out; }
 
 @media (prefers-reduced-motion: reduce) {
-  .timer-flash { animation: none; background: #c96442; color: #fcfbf9; }
+  .timer-flash { animation: none; background: #00754a; color: #ffffff; }
   .step-enter { animation: none; }
   * { transition: none !important; }
 }
 
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
-  outline: 2px solid #c96442;
+  outline: 2px solid #00754a;
   outline-offset: 2px;
 }

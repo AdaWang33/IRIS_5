@@ -12,12 +12,10 @@ import { useTimers } from "@/lib/client/useTimers";
 import Home from "./Home";
 import Cooking, { type WakeStatus } from "./Cooking";
 import AvatarPicker, { AVATAR_KEY } from "./AvatarPicker";
-import Sidebar from "./Sidebar";
 import { Feedback, Finished, Inspire, Permission, RecipePage, Results, resultTitle } from "./screens";
 
 const RECIPES = recipesJson as Recipe[];
 const HISTORY_KEY = "signchef.history.v1";
-const SIDEBAR_KEY = "signchef.sidebar.v1";
 const LISTEN_MAX_MS = 10_000;
 const HANDS_DOWN_MS = 1200;
 
@@ -37,7 +35,6 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
   const [wakeStatus, setWakeStatus] = useState<WakeStatus>({ state: "off", hand: false, palm: false });
   const [history, setHistory] = useState<History>([]);
   const [avatarChoice, setAvatarChoice] = useState<string | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [demoClip, setDemoClip] = useState<string | null>(null);
   const demoIdxRef = useRef(0);
   const demoBusyRef = useRef(false);
@@ -77,7 +74,6 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- read saved history once after mount
       setHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]"));
       setAvatarChoice(localStorage.getItem(AVATAR_KEY));
-      setSidebarCollapsed(localStorage.getItem(SIDEBAR_KEY) === "collapsed");
     } catch {
       /* no saved history */
     }
@@ -560,32 +556,5 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
     }
   })();
 
-  // The sidebar frames the browsing screens; the camera and cooking screens stay full width.
-  const withSidebar = state.screen === "home" || state.screen === "inspire" || state.screen === "recipe" || state.screen === "feedback" || state.screen === "results" || !recipe;
-  if (!withSidebar) return view;
-  return (
-    <Sidebar
-      recent={history}
-      collapsed={sidebarCollapsed}
-      onToggle={() => {
-        setSidebarCollapsed((c) => {
-          try {
-            localStorage.setItem(SIDEBAR_KEY, c ? "open" : "collapsed");
-          } catch {
-            /* storage blocked */
-          }
-          return !c;
-        });
-      }}
-      onHome={() => dispatch({ type: "home" })}
-      onRecipes={() => dispatch({ type: "inspire" })}
-      onRecent={(title) => {
-        const r = RECIPES.find((x) => x.title === title);
-        if (r) dispatch({ type: "openRecipe", id: r.id });
-        else dispatch({ type: "inspire" });
-      }}
-    >
-      {view}
-    </Sidebar>
-  );
+  return view;
 }

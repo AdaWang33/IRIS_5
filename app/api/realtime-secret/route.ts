@@ -40,5 +40,5 @@ export async function POST(req: Request) {
 /** The cook's chosen signer. v2 avatars can sit on a warm solid backdrop that matches the app. */
 function avatarConfig(choice: unknown): Record<string, unknown> {
   const avatar = typeof choice === "string" && /^[\w-]{1,64}$/.test(choice) ? choice : MODELS.avatar;
-  return avatar.startsWith("v2-") ? { avatar, background: "solid", background_color: "#EFECE6" } : { avatar };
+  return avatar.startsWith("v2-") ? { avatar, background: "solid", background_color: "#F5F1EB" } : { avatar };
 }

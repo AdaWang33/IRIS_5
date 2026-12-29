@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: "Cook hands-free with sign language.",
   manifest: "/manifest.webmanifest",
 };
-export const viewport: Viewport = { themeColor: "#f4f3ee" };
+export const viewport: Viewport = { themeColor: "#f5f1eb" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

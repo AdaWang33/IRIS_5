@@ -6,11 +6,11 @@ import RecipeArt from "./RecipeArt";
 
 export const btn = "min-h-11 rounded-xl px-5 py-2.5 font-medium disabled:opacity-50";
 /** Terracotta, for the one main action on a screen. */
-export const btnPrimary = `${btn} bg-terracotta text-paper hover:bg-terracotta-deep`;
+export const btnPrimary = `${btn} bg-brand text-paper hover:bg-forest`;
 /** Ghost button: thin warm border, fills softly on hover. */
-export const btnSoft = `${btn} border border-line bg-transparent text-ink hover:bg-sand-hover`;
+export const btnSoft = `${btn} border border-line bg-transparent text-ink hover:bg-mint-hover`;
 /** Small pill, for suggestions and status. */
-export const pill = "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-paper px-3.5 py-1 text-sm text-ink hover:bg-sand-hover";
+export const pill = "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-paper px-3.5 py-1 text-sm text-ink hover:bg-mint-hover";
 export const card = "rounded-2xl border border-line bg-paper shadow-soft";
 
 /* ---------- Inspiration ---------- */
@@ -29,7 +29,7 @@ export function Inspire({
   onHome: () => void;
 }) {
   return (
-    <main className="mx-auto max-w-5xl px-6 pt-16 pb-12 md:pt-10">
+    <main className="mx-auto max-w-5xl px-6 pt-8 pb-12 md:pt-10">
       <button onClick={onHome} className={`${btnSoft} min-h-9 px-3 py-1 text-sm`}>
         ← Home
       </button>
@@ -37,7 +37,7 @@ export function Inspire({
       <p className="mt-2 text-lg text-muted">{note ?? "Pick a recipe to see what you'll need."}</p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {recipes.map((r) => (
-          <button key={r.id} onClick={() => onOpen(r.id)} className={`${card} overflow-hidden text-left hover:border-terracotta-soft`}>
+          <button key={r.id} onClick={() => onOpen(r.id)} className={`${card} overflow-hidden text-left hover:border-brand-soft`}>
             <RecipeArt id={r.id} />
             <div className="p-4">
               <div className="font-serif text-xl">{r.title}</div>
@@ -73,7 +73,7 @@ export function RecipePage({ recipe, onStart, onBack }: { recipe: Recipe; onStar
   const prep = recipe.steps.filter((s) => s.phase === "prep").length;
   const cook = recipe.steps.length - prep;
   return (
-    <main className="mx-auto max-w-5xl px-6 pt-16 pb-12 md:pt-10">
+    <main className="mx-auto max-w-5xl px-6 pt-8 pb-12 md:pt-10">
       <button onClick={onBack} className={`${btnSoft} min-h-9 px-3 py-1 text-sm`}>
         ← Back
       </button>
@@ -183,8 +183,8 @@ export function Finished({
       {camera ? (
         <div className="flex flex-wrap items-center gap-4">
           <div
-            className={`relative w-56 overflow-hidden rounded-2xl border bg-[#1a1915] ${
-              listening ? "border-terracotta ring-4 ring-terracotta-soft/30" : "border-line"
+            className={`relative w-56 overflow-hidden rounded-2xl border bg-forest ${
+              listening ? "border-brand ring-4 ring-brand-soft/30" : "border-line"
             }`}
           >
             {camera}
@@ -234,7 +234,7 @@ function Stars({ label, value, onChange }: { label: string; value: number; onCha
             aria-label={`${n} star${n > 1 ? "s" : ""}`}
             aria-pressed={n === value}
             onClick={() => onChange(n)}
-            className={`min-h-14 px-1 text-5xl leading-none ${n <= value ? "text-terracotta" : "text-line"}`}
+            className={`min-h-14 px-1 text-5xl leading-none ${n <= value ? "text-brand" : "text-line"}`}
           >
             ★
           </button>
@@ -282,7 +282,7 @@ export function Feedback({
   };
 
   return (
-    <main className="mx-auto max-w-[720px] px-6 pt-16 pb-12 md:pt-12">
+    <main className="mx-auto max-w-[720px] px-6 pt-8 pb-12 md:pt-12">
       <h1 className="font-serif text-4xl leading-tight">How did it go?</h1>
       <form onSubmit={submit}>
         <Stars label="How did you like cooking with SignChef?" value={experience} onChange={setExperience} />
@@ -296,7 +296,7 @@ export function Feedback({
           onChange={(e) => setComment(e.target.value)}
           rows={3}
           maxLength={2000}
-          className="mt-1 w-full rounded-2xl border border-line bg-paper p-3 text-base shadow-soft outline-none focus:border-terracotta-soft"
+          className="mt-1 w-full rounded-2xl border border-line bg-paper p-3 text-base shadow-soft outline-none focus:border-brand-soft"
         />
         {error && <p className="mt-3 text-[#8f3b22]">{error}</p>}
         <div className="mt-5 flex flex-wrap gap-3">
@@ -337,8 +337,8 @@ export function Results({
   onAgain: () => void;
 }) {
   return (
-    <main className="mx-auto max-w-[768px] px-6 pt-16 pb-12 md:pt-12">
-      <section className="rounded-3xl border border-line bg-sand p-6 shadow-soft">
+    <main className="mx-auto max-w-[768px] px-6 pt-8 pb-12 md:pt-12">
+      <section className="rounded-3xl border border-line bg-mint p-6 shadow-soft">
         <RecipeArt id={recipe.id} className="max-w-xs overflow-hidden rounded-2xl" />
         <div className="mt-4 font-semibold">{recipe.title}</div>
         <h1 className="font-serif text-4xl leading-tight sm:text-5xl">{title}</h1>
@@ -353,11 +353,11 @@ export function Results({
       </section>
       {rating && (
         <p className={`${card} mt-4 p-4 text-lg`}>
-          Thanks! You gave SignChef <b className="text-terracotta">{"★".repeat(rating.experience)}</b>
+          Thanks! You gave SignChef <b className="text-brand">{"★".repeat(rating.experience)}</b>
           {rating.recipe ? (
             <>
               {" "}
-              and the recipe <b className="text-terracotta">{"★".repeat(rating.recipe)}</b>
+              and the recipe <b className="text-brand">{"★".repeat(rating.recipe)}</b>
             </>
           ) : null}
           .

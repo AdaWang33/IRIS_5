@@ -26,14 +26,14 @@ function useStepClip(text: string | null) {
   return id && clip?.text === text ? clip.url : null;
 }
 
-/** Compact terracotta send button, as in the bottom-right corner of a chat box. */
+/** Compact brand send button, as in the bottom-right corner of a chat box. */
 export function SendButton({ label }: { label: string }) {
   return (
     <button
       type="submit"
       aria-label={label}
       title={label}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-terracotta text-paper hover:bg-terracotta-deep"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-paper hover:bg-forest"
     >
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
@@ -115,7 +115,7 @@ export default function Cooking({
         <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-cream p-4" aria-live="polite">
           <div className="text-sm font-medium tracking-wide text-gold uppercase">You asked</div>
           <div className="max-w-3xl text-center font-serif text-3xl italic">&ldquo;{state.answer?.question ?? state.heard?.text ?? state.caption}&rdquo;</div>
-          <div className="w-full max-w-2xl overflow-hidden rounded-3xl border border-line bg-sand shadow-soft">
+          <div className="w-full max-w-2xl overflow-hidden rounded-3xl border border-line bg-mint shadow-soft">
             {/* contain, not cover: cropping cuts off the signer's hands */}
             <video ref={avatarRef} autoPlay playsInline muted className="max-h-[55vh] w-full object-contain" />
           </div>
@@ -133,7 +133,7 @@ export default function Cooking({
             <i
               key={i}
               className={`h-1.5 w-6 rounded-full sm:w-10 ${
-                i < state.step || (state.view === "ready" && i <= state.step) ? "bg-terracotta" : i === state.step && state.view !== "ready" ? "bg-terracotta ring-4 ring-terracotta-soft/30" : s.phase === "prep" ? "bg-sand-hover" : "bg-line"
+                i < state.step || (state.view === "ready" && i <= state.step) ? "bg-brand" : i === state.step && state.view !== "ready" ? "bg-brand ring-4 ring-brand-soft/30" : s.phase === "prep" ? "bg-mint-hover" : "bg-line"
               }`}
             />
           ))}
@@ -152,7 +152,7 @@ export default function Cooking({
                 const left = remaining(t, now);
                 return (
                   <div key={t.id} className="relative min-w-48 overflow-hidden rounded-xl border border-line bg-paper px-4 py-2">
-                    <div className="absolute inset-y-0 left-0 bg-terracotta-soft/20" style={{ width: `${t.totalSeconds ? (left / t.totalSeconds) * 100 : 0}%` }} />
+                    <div className="absolute inset-y-0 left-0 bg-brand-soft/20" style={{ width: `${t.totalSeconds ? (left / t.totalSeconds) * 100 : 0}%` }} />
                     <div className="relative flex items-center justify-between gap-3">
                       <div>
                         <div className="text-sm">{t.label}{t.pausedRemaining !== null ? " · paused" : ""}</div>
@@ -197,7 +197,7 @@ export default function Cooking({
                 </button>
               ) : null}
               {state.step === recipe.steps.length - 1 && (
-                <p className="mt-6 text-2xl font-semibold text-terracotta-deep">Last step. Sign NEXT or FINISHED when you&rsquo;re done.</p>
+                <p className="mt-6 text-2xl font-semibold text-forest">Last step. Sign NEXT or FINISHED when you&rsquo;re done.</p>
               )}
             </div>
           )}
@@ -217,12 +217,12 @@ export default function Cooking({
 
         <aside className="flex flex-col gap-3">
           <div
-            className={`relative overflow-hidden rounded-2xl border bg-[#1a1915] text-white transition ${
-              state.mode === "listening" ? "border-terracotta ring-4 ring-terracotta-soft/30" : "border-line"
+            className={`relative overflow-hidden rounded-2xl border bg-forest text-white transition ${
+              state.mode === "listening" ? "border-brand ring-4 ring-brand-soft/30" : "border-line"
             }`}
           >
             {camera}
-            {demoClip && <video key={demoClip} src={demoClip} autoPlay muted playsInline className="absolute inset-0 h-full w-full bg-[#1a1915] object-contain" />}
+            {demoClip && <video key={demoClip} src={demoClip} autoPlay muted playsInline className="absolute inset-0 h-full w-full bg-forest object-contain" />}
             <div className="absolute top-2 left-2 rounded-full bg-black/70 px-3 py-1 text-sm font-semibold">
               <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-red-500" />
               Camera on
@@ -230,7 +230,7 @@ export default function Cooking({
             {wakeStatus.state === "ready" && state.mode === "sleeping" && (
               <div
                 className={`absolute top-2 right-2 rounded-full px-3 py-1 text-sm font-semibold ${
-                  wakeStatus.palm ? "bg-terracotta text-paper" : wakeStatus.hand ? "bg-paper text-ink" : "bg-black/70 text-white"
+                  wakeStatus.palm ? "bg-brand text-paper" : wakeStatus.hand ? "bg-paper text-ink" : "bg-black/70 text-white"
                 }`}
               >
                 {wakeStatus.palm ? "✋ Palm seen, hold it" : wakeStatus.hand ? "✋ Hand seen" : "No hand in view"}
@@ -255,7 +255,7 @@ export default function Cooking({
 
           <div className={`${card} min-h-24 p-4`} aria-live="polite">
             <div className="text-xs font-medium tracking-wider text-muted">I READ</div>
-            <div className="text-2xl font-semibold text-terracotta-deep">{state.caption || state.heard?.text || "—"}</div>
+            <div className="text-2xl font-semibold text-forest">{state.caption || state.heard?.text || "—"}</div>
             {state.heard && !state.caption && <div className="text-muted">→ {state.heard.action}</div>}
           </div>
 
@@ -272,7 +272,7 @@ export default function Cooking({
               if (typed.trim()) onTypeCommand(typed.trim());
               setTyped("");
             }}
-            className="flex items-end gap-2 rounded-[18px] border border-line bg-paper p-2 pl-4 shadow-soft focus-within:border-terracotta-soft"
+            className="flex items-end gap-2 rounded-[18px] border border-line bg-paper p-2 pl-4 shadow-soft focus-within:border-brand-soft"
           >
             <input
               value={typed}

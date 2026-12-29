@@ -34,14 +34,14 @@ export default function AvatarPicker({ value, onChange }: { value: string | null
               onClick={() => onChange(a.id)}
               aria-pressed={on}
               className={`w-28 shrink-0 overflow-hidden rounded-2xl border-2 bg-paper text-sm font-medium ${
-                on ? "border-terracotta" : "border-line"
+                on ? "border-brand" : "border-line"
               }`}
             >
               {a.preview ? (
                 // eslint-disable-next-line @next/next/no-img-element -- remote preview from Sign-Speak
-                <img src={a.preview} alt="" className="aspect-square w-full bg-sand object-cover" />
+                <img src={a.preview} alt="" className="aspect-square w-full bg-mint object-cover" />
               ) : (
-                <div className="flex aspect-square w-full items-center justify-center bg-sand text-3xl">🧑‍🍳</div>
+                <div className="flex aspect-square w-full items-center justify-center bg-mint text-3xl">🧑‍🍳</div>
               )}
               <div className="truncate px-2 py-1.5">{a.name}</div>
             </button>

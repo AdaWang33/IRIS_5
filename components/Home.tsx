@@ -26,7 +26,7 @@ export default function Home({
     <main className="flex min-h-screen flex-col items-center justify-center px-5 pb-[14vh]">
       <div className="w-full max-w-[720px]">
         <div className="mb-2 flex items-center justify-center gap-2 text-sm text-muted">
-          <span className="inline-block h-2 w-2 rounded-full bg-terracotta" aria-hidden="true" />
+          <span className="inline-block h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
           SignChef · cook hands-free in sign language
         </div>
         <h1 className="text-center font-serif text-4xl leading-tight text-ink sm:text-5xl">What&rsquo;s on your mind?</h1>
@@ -36,7 +36,7 @@ export default function Home({
             e.preventDefault();
             if (text.trim()) onSearch(text.trim());
           }}
-          className="mt-8 rounded-[20px] border border-line bg-paper p-3 pl-5 shadow-soft focus-within:border-terracotta-soft"
+          className="mt-8 rounded-[20px] border border-line bg-paper p-3 pl-5 shadow-soft focus-within:border-brand-soft"
         >
           <input
             value={text}
@@ -60,10 +60,15 @@ export default function Home({
               {r.title}
             </button>
           ))}
-          <button onClick={onInspire} className={`${pill} text-terracotta-deep`}>
+          <button onClick={onInspire} className={`${pill} text-forest`}>
             ✦ Give me some inspiration
           </button>
         </div>
+
+        <nav aria-label="Sign tests" className="mt-12 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-muted">
+          <a href="/translate" className="underline-offset-4 hover:text-brand hover:underline">Test my signing (camera to text)</a>
+          <a href="/test-videos" className="underline-offset-4 hover:text-brand hover:underline">Reference sign videos</a>
+        </nav>
       </div>
     </main>
   );

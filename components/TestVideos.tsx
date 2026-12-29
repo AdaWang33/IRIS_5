@@ -281,7 +281,7 @@ export default function TestVideos() {
         </div>
         <p className="mt-1 font-mono text-[11px] text-muted">params: {describeParams(params)}</p>
         <p className="font-mono text-[11px] text-muted">last run: {lastRun}</p>
-        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-sand p-2 font-mono text-[11px] leading-relaxed text-muted">
+        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-mint p-2 font-mono text-[11px] leading-relaxed text-muted">
           {logLines.length ? logLines.join(String.fromCharCode(10)) : "(no events yet)"}
         </pre>
       </section>

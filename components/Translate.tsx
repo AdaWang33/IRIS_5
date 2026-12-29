@@ -158,12 +158,12 @@ export default function Translate() {
         <div>
           <div
             className={`relative overflow-hidden rounded-2xl border bg-[#2d2d2a] ${
-              recording ? "border-terracotta ring-4 ring-terracotta-soft/30" : "border-line"
+              recording ? "border-brand ring-4 ring-brand-soft/30" : "border-line"
             }`}
           >
             <video ref={videoRef} muted playsInline className="aspect-video w-full -scale-x-100 object-cover" />
             {recording && (
-              <div className="absolute top-2 left-2 rounded-full bg-terracotta px-3 py-1 text-sm font-semibold text-white">● Sending to IRIS</div>
+              <div className="absolute top-2 left-2 rounded-full bg-brand px-3 py-1 text-sm font-semibold text-white">● Sending to IRIS</div>
             )}
             {!camOn && <div className="absolute inset-0 flex items-center justify-center text-lg font-semibold text-white">Camera off</div>}
           </div>
