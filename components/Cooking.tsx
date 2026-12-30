@@ -65,6 +65,7 @@ export default function Cooking({
   onFinish,
   onCloseAnswer,
   onTypeCommand,
+  voice = false,
 }: {
   recipe: Recipe;
   state: State;
@@ -86,6 +87,7 @@ export default function Cooking({
   onFinish: () => void;
   onCloseAnswer: () => void;
   onTypeCommand: (text: string) => void;
+  voice?: boolean;
 }) {
   const step = recipe.steps[state.step];
   const firstCook = recipe.steps.findIndex((s) => s.phase === "cook");
@@ -93,6 +95,23 @@ export default function Cooking({
   const clipUrl = useStepClip(state.view === "step" ? step.text : null);
   const avatarRef = useRef<HTMLVideoElement>(null);
   const [typed, setTyped] = useState("");
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [speakOn, setSpeakOn] = useState(false);
+  const recogRef = useRef<any>(null);
+  useEffect(() => {
+    if (!speakOn || !state.heard?.action) return;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(state.heard.action));
+  }, [speakOn, state.heard]);
+  const toggleVoice = () => {
+    if (voiceOn) { recogRef.current?.stop(); setVoiceOn(false); return; }
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) { alert("Voice recognition is not supported in this browser. Try Chrome."); return; }
+    const r = new SR(); r.lang = "en-US"; r.interimResults = false; r.continuous = true;
+    r.onresult = (e: any) => { const t = e.results[e.results.length-1][0].transcript.trim(); if (t) onTypeCommand(t); };
+    r.onend = () => setVoiceOn(false);
+    recogRef.current = r; r.start(); setVoiceOn(true);
+  };
 
   useEffect(() => {
     if (avatarRef.current) avatarRef.current.srcObject = avatar;
@@ -297,10 +316,12 @@ export default function Cooking({
             <input
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
-              placeholder="Or type a command or question"
+              placeholder="Type, speak, or sign a command or question"
               aria-label="Type a command or question"
               className="min-h-10 flex-1 bg-transparent text-base outline-none"
             />
+            {voice && <button type="button" onClick={toggleVoice} className="min-h-10 rounded-full border border-line px-3 font-semibold">{voiceOn ? "Stop voice" : "Voice"}</button>}
+            {voice && <button type="button" onClick={() => setSpeakOn(!speakOn)} className="min-h-10 rounded-full border border-line px-3 font-semibold">{speakOn ? "Mute" : "Speak"}</button>}
             <SendButton label="Send" />
           </form>
 
@@ -310,7 +331,7 @@ export default function Cooking({
               <li>First, an open palm held up for a second</li>
               <li>NEXT · BACK · AGAIN · INGREDIENTS</li>
               <li>TIMER 5 MINUTES · STOP TIMER</li>
-              <li>FINISHED</li>
+              <li>FINISH COOKING</li>
               <li>Any question, like HOW-MUCH SALT?</li>
             </ul>
           </details>
