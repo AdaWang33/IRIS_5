@@ -12,7 +12,7 @@ import { useTimers } from "@/lib/client/useTimers";
 import Home from "./Home";
 import Cooking, { type WakeStatus } from "./Cooking";
 import AvatarPicker, { AVATAR_KEY } from "./AvatarPicker";
-import { Finished, Inspire, Permission, RecipePage, Results, resultTitle } from "./screens";
+import { Feedback, Finished, Inspire, Permission, RecipePage, Results, resultTitle } from "./screens";
 
 const RECIPES = recipesJson as Recipe[];
 const HISTORY_KEY = "signchef.history.v1";
@@ -117,7 +117,7 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
       const s = stateRef.current;
       if (s.screen === "finished") {
         if (c.kind === "back") dispatch({ type: "backToCooking" });
-        else if (c.kind === "next" || c.kind === "finished") dispatch({ type: "toResults" });
+        else if (c.kind === "next" || c.kind === "finished") dispatch({ type: "toFeedback" });
         return;
       }
       switch (c.kind) {
@@ -169,9 +169,9 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
       if (s.screen === "finished") {
         const c = parseCommand(text);
         if (c && (c.kind === "back" || c.kind === "next" || c.kind === "finished")) {
-          dispatch({ type: "heard", text, action: c.kind === "back" ? "Back to your last step" : "On to your results", command: true });
+          dispatch({ type: "heard", text, action: c.kind === "back" ? "Back to your last step" : "On to rating", command: true });
           run(c);
-        } else dispatch({ type: "heard", text, action: "Sign BACK to keep cooking, or NEXT for your results." });
+        } else dispatch({ type: "heard", text, action: "Sign BACK to keep cooking, or NEXT to rate it." });
         return;
       }
       let cmd = parseCommand(text);
@@ -385,33 +385,11 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
     finishRef.current = finish;
   }, [finish]);
 
-  // The camera turns off once the cook leaves Congratulations for the results (or goes home).
+  // The camera turns off once the cook leaves Congratulations for feedback (or goes home).
   useEffect(() => {
     const camScreens = ["permission", "cooking", "finished"];
     if (!camScreens.includes(state.screen) && camRef.current) stopCamera();
   }, [state.screen, stopCamera]);
-
-  // Save the finished cook to Recent cooks once, when the results screen opens.
-  useEffect(() => {
-    if (state.screen !== "results" || !recipe) return;
-    const allDone = state.step === recipe.steps.length - 1;
-    const entry = {
-      recipe: recipe.title,
-      title: resultTitle(recipe, allDone, state.stats.timers, state.stats.questions),
-      when: new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
-    };
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one write per finished cook
-    setHistory((h) => {
-      const next = [entry, ...h].slice(0, 20);
-      try {
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-      } catch {
-        /* storage full or blocked */
-      }
-      return next;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run only when the screen changes
-  }, [state.screen]);
 
   /* ---------- screens ---------- */
 
@@ -527,11 +505,33 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
                 ? state.caption || "Listening… sign BACK or NEXT"
                 : state.heard?.action && state.heard.text !== "(button)"
                   ? state.heard.action
-                  : "Hold up an open palm, then sign BACK to keep cooking or NEXT for your results."
+                  : "Hold up an open palm, then sign BACK to keep cooking or NEXT to rate it."
             }
             listening={state.mode === "listening"}
             onBack={() => dispatch({ type: camLive ? "backToCooking" : "resume" })}
-            onNext={() => dispatch({ type: "toResults" })}
+            onNext={() => dispatch({ type: "toFeedback" })}
+          />
+        );
+      case "feedback":
+        return (
+          <Feedback
+            recipe={recipe}
+            onDone={(rating) => {
+              const allDone = state.step === recipe.steps.length - 1;
+              const entry = {
+                recipe: recipe.title,
+                title: resultTitle(recipe, allDone, state.stats.timers, state.stats.questions),
+                when: new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
+              };
+              const next = [entry, ...history].slice(0, 20);
+              setHistory(next);
+              try {
+                localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+              } catch {
+                /* storage full or blocked */
+              }
+              dispatch({ type: "feedbackDone", rating });
+            }}
           />
         );
       case "results": {
@@ -544,9 +544,8 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
             stats={[
               ["Time", formatClock(secs)],
               ["Steps", `${state.step + 1}/${recipe.steps.length}`],
-              ["Timers", state.stats.timers],
-              ["Questions", state.stats.questions],
             ]}
+            rating={state.rating}
             onHome={() => dispatch({ type: "home" })}
             onAgain={() => {
               dispatch({ type: "home" });
