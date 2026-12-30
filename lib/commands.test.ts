@@ -7,8 +7,8 @@ import type { Recipe } from "./recipe";
 describe("parseCommand", () => {
   it.each([
     ["Next.", "next"], ["NEXT STEP", "next"], ["go back", "back"], ["again", "repeat"],
-    ["ingredients", "ingredients"], ["Stop timer", "timer_cancel"], ["FINISHED", "finished"], ["all done", "finished"],
-  ])("%s -> %s", (text, kind) => expect(parseCommand(text)?.kind).toBe(kind));
+    ["ingredients", "ingredients"], ["Stop timer", "timer_cancel"], ["Finish cooking", "finished"], ["bye bye", null], ["FINISHED", null],
+  ])("%s -> %s", (text, kind) => expect(parseCommand(text)?.kind ?? null).toBe(kind));
 
   it("reads timers", () => {
     expect(parseCommand("Timer five minutes")).toEqual({ kind: "timer_start", seconds: 300 });

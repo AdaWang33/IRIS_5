@@ -66,8 +66,8 @@ export function parseCommand(text: string): Command | null {
   // Questions go to Claude, even if they contain a command word.
   if (/^(how|what|when|where|which|why|can|should|do|does|is|are)\b/.test(t) || text.includes("?")) return null;
 
-  if (has(t, ["finished", "finish", "all done", "done cooking", "finish cooking"])) return { kind: "finished" };
-  if (has(t, ["next", "continue", "forward", "done", "finished", "ready", "go on"])) return { kind: "next" };
+  if (/\bfinish(?:ed)? cooking\b/.test(t)) return { kind: "finished" };
+  if (has(t, ["next", "continue", "forward", "done", "ready", "go on"])) return { kind: "next" };
   if (has(t, ["back", "previous", "before", "last step", "go back"])) return { kind: "back" };
   if (has(t, ["repeat", "again", "say again", "show again"])) return { kind: "repeat" };
   if (has(t, ["ingredients", "ingredient", "shopping", "list"])) return { kind: "ingredients" };
