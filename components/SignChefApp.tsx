@@ -11,7 +11,7 @@ import { WakeDetector, preloadWake } from "@/lib/client/wake";
 import { useTimers } from "@/lib/client/useTimers";
 import Home from "./Home";
 import Cooking, { type WakeStatus } from "./Cooking";
-import AvatarPicker, { AVATAR_KEY } from "./AvatarPicker";
+import { AVATAR_KEY } from "./AvatarPicker";
 import { Feedback, Finished, Inspire, Permission, RecipePage, Results, resultTitle } from "./screens";
 
 const RECIPES = recipesJson as Recipe[];
@@ -447,17 +447,6 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
               onAllow={startCamera}
               onBack={() => (state.stats.startedAt > 0 ? dispatch({ type: "finish", now: Date.now() }) : dispatch({ type: "openRecipe", id: recipe.id }))}
             >
-              <AvatarPicker
-                value={avatarChoice}
-                onChange={(id) => {
-                  setAvatarChoice(id);
-                  try {
-                    localStorage.setItem(AVATAR_KEY, id);
-                  } catch {
-                    /* storage blocked */
-                  }
-                }}
-              />
             </Permission>
             <div className="hidden">{camera}</div>
           </>
