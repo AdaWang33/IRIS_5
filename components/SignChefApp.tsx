@@ -270,6 +270,8 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
     }
     const s = stateRef.current;
     const sess = sessRef.current;
+    // The time's up screen says an open palm stops it. This runs on the device, so it works even if the call is down.
+    if (s.screen === "cooking" && timers.some((t) => t.done)) { dismissDone(); return; }
     if ((s.screen !== "cooking" && s.screen !== "finished") || s.mode !== "sleeping") return;
     if (!sess || callStatusRef.current !== "live") {
       dispatch({ type: "heard", text: "✋", action: "I saw your palm, but sign reading isn't connected. Use the buttons or type for now." });
