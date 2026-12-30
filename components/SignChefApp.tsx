@@ -174,6 +174,7 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
         } else dispatch({ type: "heard", text, action: "Sign BACK to keep cooking, or NEXT to finish." });
         return;
       }
+      if (/\b(bye|goodbye)\b/i.test(text)) { dispatch({ type: "heard", text, action: "Bye! Still cooking — sign FINISH COOKING to finish." }); return; }
       let cmd = parseCommand(text);
       const bareTimer = /^\W*(set |start )?(a |the )?timer\W*$/i.test(text);
       if (!cmd && /\btimer\b/i.test(text) && step?.timerSeconds) cmd = { kind: "timer_start", seconds: step.timerSeconds };
@@ -196,14 +197,9 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(res.status === 429 ? "busy" : String(data?.error ?? res.status));
-        if (data.kind === "answer" || data.kind === "unclear") {
-          const answer = data.answer || "Sorry, please sign that again.";
-          dispatch({ type: "answer", question: text, text: answer });
-          sessRef.current?.render(answer);
-          if (!sessRef.current || callStatusRef.current !== "live") {
-            // No avatar available: leave the text up for a few seconds.
-            setTimeout(() => stateRef.current.mode === "asking" && dispatch({ type: "answerDone" }), 6000 + answer.length * 60);
-          }
+        if (data.kind === "answer" || data.kind === "unclear" || (data.kind === "finished" && !/\bfinish(?:ed)? cooking\b/i.test(text))) {
+          const answer = data.kind === "finished" ? "I only finish when you sign FINISH COOKING." : data.answer || "Sorry, please sign that again.";
+          dispatch({ type: "heard", text, action: answer });
         } else {
           const c: Command =
             data.kind === "timer_start"
