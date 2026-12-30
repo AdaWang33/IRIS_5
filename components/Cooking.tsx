@@ -127,12 +127,12 @@ export default function Cooking({
       )}
 
       <header className="flex flex-col items-start gap-2 border-b border-line bg-cream/90 px-5 py-3 backdrop-blur">
-        <h1 className="font-serif text-2xl">{recipe.title}</h1>
+        <h1 className="font-serif text-xl">{recipe.title}</h1>
         <div className="flex items-center gap-3"><div className="flex gap-1" aria-hidden="true">
           {recipe.steps.map((s, i) => (
             <i
               key={i}
-              className={`h-1.5 w-6 rounded-full sm:w-10 ${
+              className={`h-1.5 w-4 rounded-full sm:w-10 ${
                 i < state.step || (state.view === "ready" && i <= state.step) ? "bg-brand" : i === state.step && state.view !== "ready" ? "bg-brand ring-4 ring-brand-soft/30" : s.phase === "prep" ? "bg-mint-hover" : "bg-line"
               }`}
             />
@@ -166,7 +166,7 @@ export default function Cooking({
           )}
 
           {state.view === "ready" ? (
-            <div key="ready" className={`${card} step-enter flex flex-1 flex-col justify-center p-8`}>
+            <div key="ready" className={`${card} step-enter flex flex-1 flex-col justify-center p-5 sm:p-8`}>
               <div className="text-base font-medium tracking-wide text-gold">Prep done</div>
               <p className="mt-2 text-6xl leading-tight font-serif font-medium">Ready to cook?</p>
               <p className="mt-4 text-xl">
@@ -185,9 +185,9 @@ export default function Cooking({
               <p className="mt-4 text-lg text-muted">Sign NEXT or BACK to return to the step.</p>
             </div>
           ) : (
-            <div key={`${state.step}-${replay}`} className={`${card} step-enter flex flex-1 flex-col justify-center p-8`}>
+            <div key={`${state.step}-${replay}`} className={`${card} step-enter flex flex-1 flex-col justify-center p-5 sm:p-8`}>
               <div className="text-base font-medium tracking-wide text-gold">{positionLabel(recipe, state)}</div>
-              <p className="mt-2 text-4xl leading-tight font-serif font-medium sm:text-5xl">{step.text}</p>
+              <p className="mt-2 text-3xl leading-tight font-serif font-medium sm:text-5xl">{step.text}</p>
               {step.timerSeconds ? (
                 <button onClick={() => onStartTimer(step.timerSeconds!)} className={`${btnSoft} mt-6 self-start text-xl`}>
                   Start {formatDuration(step.timerSeconds)} timer (or sign TIMER)
@@ -239,12 +239,12 @@ export default function Cooking({
             </div>
           </div>
 
-          <div className={`${card} min-h-24 p-4`} aria-live="polite">
+          <div className={`${card} min-h-16 p-3`} aria-live="polite">
             <div className="text-xs font-medium tracking-wider text-muted">I READ</div>
             <div className="text-2xl font-semibold text-forest">{state.caption || state.heard?.text || "—"}</div>
           </div>
 
-          <div className={`${card} min-h-24 p-4`} aria-live="polite">
+          <div className={`${card} min-h-16 p-3`} aria-live="polite">
             <div className="text-xs font-medium tracking-wider text-muted">RESPONSE</div>
             <div className="text-2xl font-semibold text-ink">
               {ringing.length > 0
