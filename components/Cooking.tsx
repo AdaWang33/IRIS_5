@@ -264,7 +264,7 @@ export default function Cooking({
             )}
           </div>
 
-          <nav className="grid grid-cols-3 gap-2 text-base sm:text-xl">
+          <nav className="grid grid-cols-3 gap-2 text-base">
             <button onClick={onBack} className={btnSoft}>
               ← Back
             </button>
