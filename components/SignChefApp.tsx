@@ -12,7 +12,7 @@ import { useTimers } from "@/lib/client/useTimers";
 import Home from "./Home";
 import Cooking, { type WakeStatus } from "./Cooking";
 import { AVATAR_KEY } from "./AvatarPicker";
-import { Feedback, Finished, Inspire, Permission, RecipePage, Results, resultTitle } from "./screens";
+import { Finished, Inspire, Permission, RecipePage, Results, resultTitle } from "./screens";
 
 const RECIPES = recipesJson as Recipe[];
 const HISTORY_KEY = "signchef.history.v1";
@@ -117,7 +117,7 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
       const s = stateRef.current;
       if (s.screen === "finished") {
         if (c.kind === "back") dispatch({ type: "backToCooking" });
-        else if (c.kind === "next" || c.kind === "finished") dispatch({ type: "toFeedback" });
+        else if (c.kind === "next" || c.kind === "finished") dispatch({ type: "toResults" });
         return;
       }
       switch (c.kind) {
@@ -169,9 +169,9 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
       if (s.screen === "finished") {
         const c = parseCommand(text);
         if (c && (c.kind === "back" || c.kind === "next" || c.kind === "finished")) {
-          dispatch({ type: "heard", text, action: c.kind === "back" ? "Back to your last step" : "On to rating", command: true });
+          dispatch({ type: "heard", text, action: c.kind === "back" ? "Back to your last step" : "On to results", command: true });
           run(c);
-        } else dispatch({ type: "heard", text, action: "Sign BACK to keep cooking, or NEXT to rate it." });
+        } else dispatch({ type: "heard", text, action: "Sign BACK to keep cooking, or NEXT to finish." });
         return;
       }
       let cmd = parseCommand(text);
@@ -494,33 +494,11 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
                 ? state.caption || "Listening… sign BACK or NEXT"
                 : state.heard?.action && state.heard.text !== "(button)"
                   ? state.heard.action
-                  : "Hold up an open palm, then sign BACK to keep cooking or NEXT to rate it."
+                  : "Hold up an open palm, then sign BACK to keep cooking or NEXT to finish."
             }
             listening={state.mode === "listening"}
             onBack={() => dispatch({ type: camLive ? "backToCooking" : "resume" })}
-            onNext={() => dispatch({ type: "toFeedback" })}
-          />
-        );
-      case "feedback":
-        return (
-          <Feedback
-            recipe={recipe}
-            onDone={(rating) => {
-              const allDone = state.step === recipe.steps.length - 1;
-              const entry = {
-                recipe: recipe.title,
-                title: resultTitle(recipe, allDone, state.stats.timers, state.stats.questions),
-                when: new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
-              };
-              const next = [entry, ...history].slice(0, 20);
-              setHistory(next);
-              try {
-                localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-              } catch {
-                /* storage full or blocked */
-              }
-              dispatch({ type: "feedbackDone", rating });
-            }}
+            onNext={() => dispatch({ type: "toResults" })}
           />
         );
       case "results": {
@@ -534,7 +512,6 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
               ["Time", formatClock(secs)],
               ["Steps", `${state.step + 1}/${recipe.steps.length}`],
             ]}
-            rating={state.rating}
             onHome={() => dispatch({ type: "home" })}
             onAgain={() => {
               dispatch({ type: "home" });
