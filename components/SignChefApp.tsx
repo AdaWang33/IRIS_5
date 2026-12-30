@@ -21,7 +21,7 @@ const HANDS_DOWN_MS = 1200;
 
 type History = { recipe: string; title: string; when: string }[];
 
-export default function SignChefApp({ demo = false }: { demo?: boolean }) {
+export default function SignChefApp({ demo = false, voice = false }: { demo?: boolean; voice?: boolean }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const recipe = RECIPES.find((r) => r.id === state.recipeId) ?? null;
 
@@ -476,6 +476,7 @@ export default function SignChefApp({ demo = false }: { demo?: boolean }) {
               dispatch({ type: "answerDone" });
             }}
             onTypeCommand={handlePhrase}
+            voice={voice}
           />
         );
       case "finished":
