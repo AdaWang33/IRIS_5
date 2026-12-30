@@ -126,9 +126,9 @@ export default function Cooking({
         </div>
       )}
 
-      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-cream/90 px-5 py-3 backdrop-blur">
-        <h1 className="min-w-0 flex-1 truncate font-serif text-2xl">{recipe.title}</h1>
-        <div className="flex gap-1" aria-hidden="true">
+      <header className="flex flex-col items-start gap-2 border-b border-line bg-cream/90 px-5 py-3 backdrop-blur">
+        <h1 className="font-serif text-2xl">{recipe.title}</h1>
+        <div className="flex items-center gap-3"><div className="flex gap-1" aria-hidden="true">
           {recipe.steps.map((s, i) => (
             <i
               key={i}
@@ -138,10 +138,7 @@ export default function Cooking({
             />
           ))}
         </div>
-        <div className="text-sm font-medium text-gold">{positionLabel(recipe, state)}</div>
-        <button onClick={onFinish} className={btnSoft}>
-          Finish cooking
-        </button>
+        <div className="text-sm font-medium text-gold">{positionLabel(recipe, state)}</div></div>
       </header>
 
       <div className="grid flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -202,17 +199,6 @@ export default function Cooking({
             </div>
           )}
 
-          <nav className="grid grid-cols-3 gap-2 text-xl">
-            <button onClick={onBack} className={btnSoft}>
-              ← Back
-            </button>
-            <button onClick={onIngredients} className={btnSoft}>
-              Ingredients
-            </button>
-            <button onClick={onNext} className={btnPrimary}>
-              Next →
-            </button>
-          </nav>
         </section>
 
         <aside className="flex flex-col gap-3">
@@ -260,7 +246,7 @@ export default function Cooking({
 
           <div className={`${card} min-h-24 p-4`} aria-live="polite">
             <div className="text-xs font-medium tracking-wider text-muted">RESPONSE</div>
-            <div className={`text-2xl font-semibold ${ringing.length > 0 ? "text-alert" : "text-ink"}`}>
+            <div className="text-2xl font-semibold text-ink">
               {ringing.length > 0
                 ? "Time! Open palm to stop the timer"
                 : timers.length > 0
@@ -277,6 +263,21 @@ export default function Cooking({
               </div>
             )}
           </div>
+
+          <nav className="grid grid-cols-3 gap-2 text-base sm:text-xl">
+            <button onClick={onBack} className={btnSoft}>
+              ← Back
+            </button>
+            <button onClick={onIngredients} className={`${btnSoft} min-w-0 px-2`}>
+              Ingredients
+            </button>
+            <button onClick={onNext} className={btnPrimary}>
+              Next →
+            </button>
+          </nav>
+          <button onClick={onFinish} className={btnSoft}>
+            Finish cooking
+          </button>
 
           {(demoClip || clipUrl) && (
             <div className={`${card} overflow-hidden`}>
