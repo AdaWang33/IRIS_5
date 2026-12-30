@@ -279,10 +279,10 @@ export default function Cooking({
             Finish cooking
           </button>
 
-          {(demoClip || clipUrl) && (
+          {(!demoClip && clipUrl) && (
             <div className={`${card} overflow-hidden`}>
-              <div className="px-4 pt-3 text-xs font-medium tracking-wider text-muted">{demoClip ? "YOU SIGNED" : "THIS STEP IN ASL"}</div>
-              <video key={`${demoClip ?? clipUrl}-${replay}`} src={demoClip ?? clipUrl ?? undefined} autoPlay muted playsInline controls className="aspect-video w-full" />
+              <div className="px-4 pt-3 text-xs font-medium tracking-wider text-muted">THIS STEP IN ASL</div>
+              <video key={`${clipUrl}-${replay}`} src={clipUrl ?? undefined} autoPlay muted playsInline controls className="aspect-video w-full" />
             </div>
           )}
 
